@@ -1,0 +1,427 @@
+<%- include('../partials/header') %>
+<div class="my-bids-wrapper">
+  <h2 class="center-heading">Twoje ulubione licytacje</h2>
+
+  <% if (lots.length === 0) { %>
+    <p style="text-align: center;">Brak ulubionych licytacji.</p>
+  <% } else { %>
+    <div id="lotList">
+      <div class="category-lots">
+        <% lots.forEach(lot => { %>
+          <%- include('../partials/lot-card', { lot, user }) %>
+        <% }) %>
+      </div>
+    </div>
+  <% } %>
+</div>
+
+
+
+<script type="text/template" id="lot-images-json">
+  <%- JSON.stringify(lots.reduce((acc, lot) => {
+    acc[lot._id] = lot.images;
+    return acc;
+  }, {})) %>
+</script>
+
+<script>
+
+async function toggleFavorite(lotId, button) {
+  try {
+    // Заборона стандартної дії (якщо раптом в button у формі)
+    if (event) event.preventDefault?.();
+
+    // Надсилання запиту на сервер
+    const res = await fetch(`/favorites/toggle/${lotId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+
+    const data = await res.json();
+
+    if (data.error === 'not_logged_in') {
+      alert('Musisz być zalogowany, aby dodać do ulubionych.');
+    } else if (data.success) {
+      // Дочекайся відповіді від сервера — тільки тоді міняй клас
+      button.classList.toggle('active');
+
+      // Показати повідомлення (необов’язково, але красиво)
+      const msg = document.getElementById('fav-message');
+      if (msg) {
+        msg.textContent = data.message || 'Zaktualizowano';
+        msg.style.display = 'block';
+
+        // Автоматично сховати через 2 сек
+        setTimeout(() => {
+          msg.style.display = 'none';
+          msg.textContent = '';
+        }, 2000);
+      }
+    } else {
+      alert('❌ Błąd: nie udało się zapisać.');
+    }
+  } catch (err) {
+    console.error('💥 Błąd serwera:', err);
+    alert('⚠️ Wystąpił błąd serwera.');
+  }
+}
+
+</script>
+<script>
+  let imageIndexes = {};
+  let lotImages = {};
+
+  function initBidScripts() {
+    lotImages = JSON.parse(document.getElementById('lot-images-json')?.textContent || '{}');
+    imageIndexes = {};
+    for (const lotId in lotImages) imageIndexes[lotId] = 0;
+
+    updateCountdowns();
+    setInterval(updateCountdowns, 1000);
+  }
+
+  function nextImage(lotId) {
+    const images = lotImages[lotId];
+    if (!images || images.length === 0) return;
+    imageIndexes[lotId] = (imageIndexes[lotId] + 1) % images.length;
+    document.getElementById('slider-image-' + lotId).src = images[imageIndexes[lotId]];
+  }
+
+  function prevImage(lotId) {
+    const images = lotImages[lotId];
+    if (!images || images.length === 0) return;
+    imageIndexes[lotId] = (imageIndexes[lotId] - 1 + images.length) % images.length;
+    document.getElementById('slider-image-' + lotId).src = images[imageIndexes[lotId]];
+  }
+
+ 
+function updateCountdowns() {
+  const now = Date.now();
+  const blinkOn = Math.floor(now / 1000) % 2 === 0; // міняється щосекунди
+  const colon = blinkOn ? ':' : ' '; // двокрапка або пробіл
+
+  document.querySelectorAll('.lot-row--timer').forEach(wrapper => {
+    const timerEl = wrapper.querySelector('.lot-timer-text');
+    if (!timerEl) return;
+
+    const endTime = new Date(wrapper.dataset.endtime).getTime();
+    if (!endTime) return;
+
+    const distance = endTime - now;
+    if (distance <= 0) {
+      timerEl.textContent = "Zakończono";
+      return;
+    }
+
+    const d = Math.floor(distance / (1000 * 60 * 60 * 24));
+    const h = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    const m = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+    const s = Math.floor((distance % (1000 * 60)) / 1000);
+
+    let text;
+    if (d > 0) {
+      // Дні і години
+      text = `${d}d${colon}${h}g`;
+    } else if (h > 0) {
+      // Години і хвилини
+      text = `${h}g${colon}${m}m`;
+    } else if (m > 0) {
+      // Хвилини і секунди
+      text = `${m}m${colon}${s}s`;
+    } else {
+      // Лише секунди
+      text = `00${colon}${s}s`;
+    }
+
+    timerEl.textContent = text;
+  });
+}
+
+  function toggleFilterDropdown() {
+    document.getElementById('mainFilterDropdown')?.classList.toggle('active');
+  }
+
+  function applySort(value, label, element) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('sort', value);
+    window.location.href = url.toString();
+  }
+
+  function resetFilters() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('sort');
+    window.location.href = url.pathname;
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.filter-dropdown-wrapper')) {
+      document.getElementById('mainFilterDropdown')?.classList.remove('active');
+    }
+  });
+
+  document.addEventListener('DOMContentLoaded', () => {
+    initBidScripts();
+
+    // Прив’язка кнопок фільтрів
+    document.querySelectorAll('.filter-option').forEach(el => {
+      el.addEventListener('click', () => {
+        const sortVal = el.dataset.sort;
+        const label = el.dataset.label || el.innerText;
+        applySort(sortVal, label, el);
+      });
+    });
+
+    // Якщо вже є sort у URL — підсвітити
+    const sort = new URLSearchParams(window.location.search).get('sort');
+    if (sort) {
+      const activeOption = document.querySelector(`.filter-option[data-sort="${sort}"]`);
+      if (activeOption) {
+        activeOption.classList.add('active');
+        document.getElementById('filterBtnText').innerText = activeOption.innerText;
+      }
+    }
+  });
+</script>
+
+
+<!-- Кнопка "вгору" -->
+<button id="scrollToTopBtn" title="Do góry">↑</button>
+
+
+
+<!-- Скрипт -->
+<script>
+  window.onscroll = function() {
+    const btn = document.getElementById("scrollToTopBtn");
+    if (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300) {
+      btn.style.display = "block";
+    } else {
+      btn.style.display = "none";
+    }
+  };
+
+  document.getElementById("scrollToTopBtn").addEventListener("click", function() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+</script>
+
+
+<style>
+
+
+.lot-image-slider {
+position: relative;
+width: 100%;
+height: auto;
+text-align: center;
+margin-bottom: 10px;
+}
+
+.lot-image-slider img {
+width: 100%;
+border-radius: 10px;
+object-fit: cover;
+display: block;
+}
+
+.slider-btn {
+position: absolute;
+top: 50%;
+transform: translateY(-50%);
+background-color: rgba(255, 255, 255, 0.086);
+color: #000000;
+border: none;
+font-size: 40px;
+width: 48px;
+height: 48px;
+border-radius: 60%;
+cursor: pointer;
+z-index: 2;
+display: flex;
+align-items: center;
+justify-content: center;
+transition: background 0.2s ease;
+}
+
+.slider-btn:hover {
+background-color: rgba(0, 0, 0, 0.074);
+}
+
+.slider-btn.prev {
+left: -3px;
+}
+
+.slider-btn.next {
+right: -3px;
+}
+
+.lot-card {
+position: relative; /* Додаємо для позиціювання кнопки */
+}
+
+.fav-wrapper {
+position: absolute;
+top: 8px;
+right: 8px;
+opacity: 1 !important;
+display: block !important;
+pointer-events: auto;
+z-index: 10; /* Щоб поверх зображень, якщо треба */
+}
+
+.fav-buttonn {
+background-color: #fff;
+border: 1px solid #ccc;
+color: #f57600;
+border-radius: 50%;
+width: 32px;
+height: 32px;
+display: flex;
+align-items: center;
+justify-content: center;
+font-size: 17px;
+cursor: pointer;
+box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+transition: background-color 0.3s, color 0.3s;
+}
+
+.fav-buttonn.active {
+background-color: #f57600;
+color: #fff;
+border-color: #f57600;
+}
+
+/* Основна картка */
+.lot-card {
+background: #fff;
+border: 1px solid #ddd;
+border-radius: 10px;
+overflow: hidden;
+display: flex;
+flex-direction: column;
+justify-content: space-between;
+height: 100%;
+min-height: 420px;
+padding: 10px;
+box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+box-sizing: border-box;
+transition: transform 0.2s ease;
+}
+
+.lot-card:hover {
+transform: translateY(-4px);
+}
+/* Вирівнювання внутрішніх блоків */
+.lot-card .lot-header {
+font-size: 14px;
+font-weight: bold;
+color: #333;
+margin-bottom: 4px;
+text-align: left;
+}
+.lot-title {
+font-size: 16px;
+font-weight: 600;
+color: #000;
+margin: 6px 0 4px 0;
+text-align: left;
+}
+
+.lot-current-price-label {
+font-size: 15px;
+font-weight: 500;
+color: #333;
+margin: 0 0 4px 0;
+text-align: left;
+}
+
+.lot-current-price-label .current-price {
+color: #28a745;
+font-weight: bold;
+}
+
+.retailPrise {
+font-size: 14px;
+font-weight: 400;
+color: #555;
+margin: 0 0 6px 0;
+text-align: left;
+}
+
+
+.lot-timer {
+font-size: 14px;
+font-weight: bold;
+color: #003366;
+background-color: #f1f5ff;
+padding: 4px 10px;
+border-radius: 6px;
+display: inline-block;
+}
+
+.lot-card .terms-checkbox {
+display: flex;
+align-items: center;
+font-size: 12px;
+color: #cc0000;
+margin: 8px 0 10px 0;
+text-align: left;
+}
+
+.lot-card .terms-checkbox input {
+margin-right: 6px;
+}
+
+.lot-card .quick-bid-btn {
+background: #F57600;
+color: white;
+font-weight: bold;
+padding: 10px 14px;
+text-align: center;
+border-radius: 6px;
+font-size: 15px;
+border: none;
+cursor: pointer;
+transition: background 0.3s;
+}
+
+.lot-card .quick-bid-btn:hover {
+background: #d65a00;
+}
+
+/* Зображення */
+.lot-card img {
+width: 100%;
+object-fit: contain;
+border-radius: 6px;
+}
+
+
+.my-bids-wrapper {
+padding: 40px 6px;
+max-width: 1200px;
+margin: 0 auto;
+}
+
+.center-heading {
+text-align: center;
+font-size: 28px;
+margin-bottom: 20px;
+color: #003366;
+}
+
+.empty-message-wrapper {
+text-align: center;
+font-size: 18px;
+padding: 40px 0;
+color: #888;
+}
+
+.lot-grid-wrapper {
+  max-width: 1300px;
+  margin: 0 auto;
+  padding: 10px 20px;
+  box-sizing: border-box;
+}
+</style>
+<%- include('../partials/footer') %>

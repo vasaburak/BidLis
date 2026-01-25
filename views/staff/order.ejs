@@ -1,0 +1,785 @@
+<%- include('../partials/header') %>
+<head>
+  <meta charset="utf-8"/>
+  
+  <title>Kompletacja zamówienia</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <style>
+    
+    .so-shell, .so-shell * { box-sizing: border-box; }
+  
+    .so-shell{
+      --so-head:0px; --so-foot:0px; --so-pad: clamp(8px, 3vw, 16px);
+      --fg:#0b1220; --muted:#5b6577; --line:#e2e8f0;
+      --accent:#2563eb; --ok:#16a34a; --warn:#f59e0b; --err:#dc2626;
+      min-height:100dvh; color:var(--fg);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,"Noto Sans",sans-serif;
+      -webkit-text-size-adjust:100%;
+      padding:
+        calc(var(--so-head) + env(safe-area-inset-top,0px) + var(--so-pad))
+        var(--so-pad)
+        calc(var(--so-foot) + env(safe-area-inset-bottom,0px) + var(--so-pad));
+      overflow-x:hidden; background:#fff;
+    }
+    .so-main{ max-width:1000px; margin:0 auto; }
+    .so-title{ margin:0 0 12px; font-size:clamp(20px,5vw,22px); font-weight:800; color:#0f172a }
+    .so-muted{ color:var(--muted) }
+    .so-row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center }
+  
+    /* buttons */
+    .so-shell .btn{
+      display:inline-block; padding:12px 14px; min-height:44px;
+      border:1px solid var(--line); border-radius:8px;
+      background:#fff; color:var(--fg)!important; font-weight:700; cursor:pointer; text-decoration:none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .so-shell .btn:hover{ background:#f8fafc }
+    .so-shell .btn.primary{ background:var(--ok)!important; border-color:var(--ok)!important; color:#fff!important }
+    .so-shell .btn.warn{ background:var(--warn)!important; border-color:var(--warn)!important; color:#fff!important }
+    .so-row .btn:disabled{ opacity:.6; cursor:not-allowed }
+  
+    .so-grid{ display:grid; grid-template-columns:1fr 1fr; gap:16px }
+    @media (max-width:900px){ .so-grid{ grid-template-columns:1fr } }
+  
+    .so-card{ background:#fff; border:1px solid var(--line); border-radius:12px; box-shadow:0 1px 0 rgba(0,0,0,.03); padding:12px }
+    .so-shell img{ max-width:100%; display:block }
+  
+    /* table wrapper (desktop) */
+    .so-tablewrap{ border:1px solid var(--line); border-radius:10px; background:#fff; overflow:auto; -webkit-overflow-scrolling:touch }
+    .so-table{ width:100%; min-width:820px; border-collapse:separate; border-spacing:0 }
+    .so-table thead th{
+      position:sticky; top:0; z-index:1;
+      background:#f3f6fb; color:#0f172a; font-weight:800; font-size:12px; text-transform:uppercase; letter-spacing:.04em;
+      padding:10px; border-bottom:1px solid var(--line)
+    }
+    .so-table tbody td{ padding:10px; border-bottom:1px solid var(--line); vertical-align:middle; word-break:break-word }
+    .so-table tbody tr:nth-child(odd){ background:#fcfdff }
+    .so-table tbody tr:last-child td{ border-bottom:0 }
+    .row-ok td{ background:#ecfdf5 !important }
+  
+    .so-shell input[type="text"],
+    .so-shell input[type="search"]{
+      border:1px solid var(--line); border-radius:8px; padding:10px; outline:none; width:100%;
+      color:var(--fg); background:#fff; min-height:44px;
+    }
+    .so-shell input:focus{ border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.12) }
+  
+    #sigPad{ display:block; width:100%; max-width:100%; height:auto; border:2px dashed #94a3b8; border-radius:10px; background:#f8fafc; touch-action:none }
+    .hide{ display:none !important }
+  
+    /* chips / messages */
+    .chip{ display:inline-block; padding:2px 6px; border:1px solid var(--line);
+           border-radius:999px; font-size:11px; margin:0 6px 6px 0; white-space:nowrap }
+    .chip.warn{ border-color:#fcd34d; color:#b45309; background:#fffbeb }
+    .ok{ color:var(--ok); font-weight:700 }
+    .err{ color:var(--err); font-weight:700 }
+    .empty{ color:var(--muted); text-align:center; padding:14px 8px }
+  
+    /* ===== MOBILE (≤640px): table → block → grid-cards ===== */
+    @media (max-width:640px){
+      .so-shell{ --so-pad: 8px }
+  
+      /* 1) Вимикаємо табличний режим */
+      .so-tablewrap{ border:0; border-radius:0; overflow:visible }
+      .so-table{ width:100%; min-width:0; border:0 }
+      .so-table, .so-table thead, .so-table tbody, .so-table tr, .so-table td, .so-table th { display:block; width:100% }
+      .so-table thead{ height:0; overflow:hidden }  /* ховаємо header */
+      .so-table tbody td{ border-bottom:0; padding:8px }
+  
+      /* 2) Кожен "рядок" як картка-grid */
+      .so-table tbody tr{
+        display:grid;   /* тепер працює, бо ми не в table-row */
+        grid-template-columns: 56px 1fr auto;   /* фото • контент • правий стовпчик */
+        grid-template-areas:
+          "photo title   scan"
+          "photo barcode manual"
+          "photo location manual"
+          "photo state   manual";
+        gap:6px 10px;
+        border:1px solid var(--line);
+        border-radius:12px;
+        background:#fff;
+        margin-bottom:10px;
+        padding:8px;   /* внутрішній паддінг картки */
+      }
+  
+      /* 3) Прив’язка клітинок */
+      td.td-photo   { grid-area: photo }
+      td.td-title   { grid-area: title }
+      td.td-barcode { grid-area: barcode }
+      td.td-loc     { grid-area: location }
+      td.td-state   { grid-area: state }
+      td.td-scan    { grid-area: scan; text-align:right; white-space:nowrap }
+      td.td-manual  { grid-area: manual; text-align:right }
+  
+      /* 4) Прибираємо окрему колонку Nr lotu — номер показуємо під назвою */
+      td.td-lot{ display:none }
+  
+      /* 5) Стиль заголовка у картці */
+      .td-title .name { font-weight:700; line-height:1.25 }
+      .td-title .lot  { display:block; font-size:12px; color:#64748b; margin-top:2px }
+  
+      /* 6) Кнопки в рядах/панелях — повна ширина і симетрія */
+      .so-row .btn{ flex:1 }
+      .so-row input{ flex:1 }
+    }
+
+    /* -- контрастні чіпи, видно на зеленому фоні row-ok -- */
+.chip{
+  background:#fff;           /* білий фон = видно на зеленому */
+  color:var(--fg);
+  border:1px solid #dbe3ef;  /* трішки темніша рамка */
+  border-radius:999px;
+}
+.row-ok .chip{ background:#fff }
+
+/* -- ПІДПИСИ ПОЛІВ на мобільному -- */
+@media (max-width:640px){
+  /* базовий стиль для підписів */
+  .so-table td{ position:relative }
+  .so-table td.td-barcode::before,
+  .so-table td.td-loc::before,
+  .so-table td.td-state::before{
+    display:block;
+    margin-bottom:4px;
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:.02em;
+    color:#334155;           /* темніший, ніж muted */
+    content:"";              /* кожному нижче задамо свій текст */
+  }
+
+  /* конкретні назви полів (використовую ті самі заголовки, що в thead) */
+  .so-table td.td-barcode::before{ content:"Barcode"; }
+  .so-table td.td-loc::before{ content:"Regał"; }
+  .so-table td.td-state::before{ content:"Status"; }
+
+  /* щоб в цих клітинках основний текст не виглядав "приглушено" */
+  .so-table td.td-barcode,
+  .so-table td.td-loc,
+  .so-table td.td-state{
+    color:var(--fg);
+  }
+}
+
+  </style>
+  
+
+
+</head>
+<body>
+  <div class="so-shell" id="so">
+    <main class="so-main">
+      <h1 class="so-title">Kompletacja zamówienia</h1>
+
+      <div class="so-row" style="margin-bottom:8px">
+        <a class="btn" href="/staff">← Kolejka</a>
+        <button class="btn" id="btnLock" type="button">Zajmij</button>
+        <button class="btn" id="btnRelease" type="button">Zwolnij</button>
+        <span class="so-muted" id="info"></span>
+      </div>
+
+      <div id="boxSummary" class="so-muted">Ładowanie…</div>
+
+      <div class="so-grid" style="margin-top:12px">
+        <div>
+          <h3 style="margin:0 0 8px;font-size:16px">Pozycje</h3>
+
+          <div class="so-tablewrap">
+            <table class="so-table" id="tbl">
+              <thead>
+              <tr>
+                <th>Foto</th>
+                <th>Nr lotu</th>
+                <th>Nazwa</th>
+                <th>Barcode</th>
+                <th>Regał</th>
+                <th>Status</th>
+                <th>Skan</th>
+                <th>Ręcznie</th>
+              </tr>
+              </thead>
+              <tbody id="rows">
+                <tr><td colspan="8" class="so-muted">Ładowanie…</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="so-row" style="margin-top:8px">
+            <input id="scanItem" placeholder="Skanuj kod towaru…" style="flex:1;padding:8px" data-keep-in-view inputmode="numeric" enterkeyhint="done">
+             <button class="btn primary" id="btnScanItem" type="button">OK</button>
+          </div>
+          <div id="msgItem" class="so-muted"></div>
+
+          <div style="margin-top:12px" class="so-row">
+            <button class="btn primary" id="btnReady" type="button">Gotowe do wydania</button>
+            <button class="btn warn" id="btnAbortReady" type="button">Anuluj wydanie (powtórne)</button>
+          </div>
+        </div>
+
+        <div>
+          <h3 style="margin:0 0 8px;font-size:16px">Wydanie klientowi</h3>
+          <div class="so-row">
+            <input id="scanCustomer" placeholder="Skanuj kod klienta…" style="flex:1;padding:8px" data-keep-in-view inputmode="numeric" enterkeyhint="done">
+             <button class="btn" id="btnScanCustomer" type="button">Sprawdź kod</button>
+          </div>
+          <div id="msgCust" class="so-muted"></div>
+
+          <div id="sigBox" class="hide" style="margin-top:12px">
+            <p>Podpis klienta:</p>
+            <canvas id="sigPad" width="600" height="200"></canvas>
+            <div class="so-row" style="margin-top:8px">
+              <button class="btn" id="btnClear" type="button">Wyczyść</button>
+              <button class="btn primary" id="btnSign" type="button">Zatwierdź odbiór</button>
+            </div>
+            <div id="msgSign" class="so-muted"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function(){
+      var root = document.getElementById('so'); if(!root) return;
+      function measure(list){
+        var nodes = document.querySelectorAll(list.join(',')), h=0, found=false;
+        nodes.forEach(function(el){
+          var cs=getComputedStyle(el);
+          if(/fixed|sticky/i.test(cs.position)){
+            found = true; h = Math.max(h, el.getBoundingClientRect().height||0, el.offsetHeight||0);
+          }
+        });
+        return found ? h : 0;
+      }
+      function setBars(){
+        root.style.setProperty('--so-head', (measure(['header','#header','.header','.topbar','nav[role="navigation"]','.site-header'])||0)+'px');
+        root.style.setProperty('--so-foot', (measure(['footer','#footer','.footer','.bottombar','[data-fixed-footer]'])||0)+'px');
+      }
+      window.addEventListener('load', setBars);
+      window.addEventListener('resize', setBars);
+      window.addEventListener('orientationchange', setBars);
+      setTimeout(setBars, 0);
+    })();
+  </script>
+
+
+  <script id="boot" type="application/json">
+      <%- JSON.stringify({ invoiceId: invoiceId || null, csrfToken: (typeof csrfToken !== 'undefined' ? csrfToken : null) }) %>
+     </script>
+ 
+
+ <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // --- DOM refs ---
+      const boxSummary   = document.getElementById('boxSummary');
+      const rows         = document.getElementById('rows');
+      const scanInput    = document.getElementById('scanItem');
+      const btnScan      = document.getElementById('btnScanItem');
+      const msgItem      = document.getElementById('msgItem');
+      const btnReady     = document.getElementById('btnReady');
+      const btnLock      = document.getElementById('btnLock');
+      const btnRelease   = document.getElementById('btnRelease');
+      const info         = document.getElementById('info');
+    
+      const scanCustomer = document.getElementById('scanCustomer');
+      const btnScanCust  = document.getElementById('btnScanCustomer');
+      const msgCust      = document.getElementById('msgCust');
+    
+      const sigBox       = document.getElementById('sigBox');
+      const sigPad       = document.getElementById('sigPad');
+      const btnClear     = document.getElementById('btnClear');
+      const btnSign      = document.getElementById('btnSign');
+      const msgSign      = document.getElementById('msgSign');
+    
+      const okRowClass   = 'row-ok';
+      const COLS         = 8;
+    
+      // --- keep focused fields above mobile keyboard (iOS/Android) ---
+const FOCUSABLE_SEL = 'input[type="text"],input[type="search"],input[type="tel"],input[type="number"],textarea,[data-keep-in-view]';
+
+function keepActiveInView() {
+  const el = document.activeElement;
+  if (!el || !el.matches(FOCUSABLE_SEL)) return;
+
+  const pad = 12; // невеликий зазор над клавіатурою
+  const vv = window.visualViewport;
+  if (vv) {
+    const r = el.getBoundingClientRect();
+    const overlap = (r.bottom + pad) - vv.height;
+    if (overlap > 0) {
+      window.scrollBy({ top: overlap, left: 0, behavior: 'auto' });
+    }
+  } else {
+    // fallback для старих браузерів
+    el.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }
+}
+
+// коли поле отримує фокус або змінюється висота візуального вікна (клавіатура)
+window.addEventListener('focusin', keepActiveInView);
+if (window.visualViewport) {
+  visualViewport.addEventListener('resize', keepActiveInView);
+  visualViewport.addEventListener('scroll', keepActiveInView);
+}
+// підстрахуємося й при явному фокусі
+scanInput && scanInput.addEventListener('focus', keepActiveInView);
+scanCustomer && scanCustomer.addEventListener('focus', keepActiveInView);
+
+
+      // --- boot / invoiceId ---
+      let invoiceId = null;
+      try { invoiceId = JSON.parse(document.getElementById('boot')?.textContent || '{}').invoiceId || null; } catch {}
+      if (!invoiceId) {
+        boxSummary.textContent = 'Błąd: brak identyfikatora zamówienia.';
+        rows.innerHTML = `<tr><td colspan="${COLS}" class="so-muted">Brak ID zamówienia w widoku.</td></tr>`;
+        return;
+      }
+    
+
+ // прочитаємо токен один раз із boot
+ const __boot = (() => { try { return JSON.parse(document.getElementById('boot')?.textContent || '{}'); } catch { return {}; } })();
+ const __csrf = __boot?.csrfToken || null;
+
+ async function getJSON(url, opts){
+   const baseHeaders = { 'Accept':'application/json' };
+   if (__csrf) baseHeaders['X-CSRF-Token'] = __csrf;
+   const resp = await fetch(url, Object.assign({
+     credentials:'same-origin',
+     headers: { ...baseHeaders, ...(opts && opts.headers || {}) }
+   }, opts));
+    const ct = resp.headers.get('content-type') || '';
+    const text = await resp.text();
+    if (!resp.ok) {
+      const err = new Error(`HTTP ${resp.status}`);
+      err.status = resp.status; err.payload = text; throw err;
+    }
+    if (!/application\/json/i.test(ct)) {
+      const err = new Error('Non-JSON response'); err.status = resp.status; err.payload = text; throw err;
+    }
+    try { return JSON.parse(text); }
+    catch(e){ const err = new Error('Bad JSON: '+(e?.message||'parse error')); err.status = resp.status; err.payload = text; throw err; }
+ }
+      const setLoading = () => rows.innerHTML = `<tr><td colspan="${COLS}" class="so-muted">Ładowanie…</td></tr>`;
+      const setEmpty   = (m) => rows.innerHTML = `<tr><td colspan="${COLS}"><div class="empty">${m}</div></td></tr>`;
+      const fmtLoc = (s,b) => (s && (b!==null && b!=='')) ? `${s} / ${b}` : (s || (b ?? '—'));
+      function renderLocations(it){
+        if (Array.isArray(it.locations) && it.locations.length){
+          return it.locations.map(l => fmtLoc(l.section||'', (l.bin!=null?String(l.bin):''))).join('<br>');
+        }
+        return fmtLoc(it.section||'', (it.bin!=null?String(it.bin):''));
+      }
+      function humanTime(ts){
+        try{
+          const d = new Date(ts);
+          return d.toLocaleTimeString('pl-PL', {hour:'2-digit', minute:'2-digit'});
+        }catch{ return '—' }
+      }
+    
+      // --- lock state ---
+      let isLockedByMe = false;
+      function setLockUI(expiresAt){
+        isLockedByMe = !!expiresAt;
+        if (isLockedByMe) {
+          info.textContent = `Zajęte do ${humanTime(expiresAt)}`;
+          btnLock.disabled = true; btnRelease.disabled = false;
+        } else {
+          info.textContent = '';
+          btnLock.disabled = false; btnRelease.disabled = true;
+        }
+      }
+    
+      // --- renderers ---
+      function renderSummary(data){
+        const full = (data.customer?.buyerFullName || `${data.customer?.buyerFirstName||''} ${data.customer?.buyerLastName||''}`).trim();
+        const rCount = data.reissueCount || 0;
+boxSummary.innerHTML = `
+  <div>Status: <strong>${data.status}</strong> • Postęp: <strong>${data.progress||0}%</strong></div>
+  <div>Klient (z zamówienia): <strong>${full || '—'}</strong></div>
+  <div>Dane kontaktowe: ${data.customer?.email ? `<a href="mailto:${data.customer.email}">${data.customer.email}</a>` : '—'}${data.customer?.phone ? `, tel: ${data.customer.phone}` : ''}</div>
+  <div>Kod odbioru: <strong>${data.customer?.pickupCode || '—'}</strong></div>
+  <div>Pozycje: <strong>${data.pickedCount||0}/${data.totalItems||0}</strong> — pozostało <strong>${data.remaining||0}</strong></div>
+  <div>${rCount>0 ? `Powtórne wydanie: <strong>${rCount}</strong> • sektor: <strong>${data.reissueSection||'—'}</strong>` : ''}</div>
+`;
+
+btnReady && (btnReady.disabled = ( (data.pickedCount||0) === 0 ));
+      }
+
+      function markRowOkByLotId(lotId){
+  const tr = rows.querySelector(`tr[data-lotid="${String(lotId)}"]`);
+  if (!tr) return;
+  tr.classList.add(okRowClass);
+  const scanCell = tr.querySelector('.scan-cell');
+  if (scanCell) scanCell.innerHTML = '<span class="ok">OK</span>';
+  const chk = tr.querySelector('input.pick-manual');
+  if (chk) chk.checked = true;
+}
+function renderTable(data){
+  const scanned = new Set((data.pickedLotIds || []).map(String));
+  const list = Array.isArray(data.items) ? data.items : [];
+  if (!list.length) { setEmpty('Brak pozycji w tym zamówieniu. Sprawdź Inventory/lot.location.'); return; }
+
+  rows.innerHTML = '';
+
+  list.forEach(it=>{
+    const tr = document.createElement('tr');
+    tr.dataset.lotid = String(it.lotId || '');
+    const isOk = scanned.has(String(it.lotId));
+    if (isOk) tr.classList.add(okRowClass);
+
+    // фото — компактно для мобільного
+    const photoHtml = it.photo
+      ? `<img src="${it.photo}" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:8px">`
+      : `<div style="width:52px;height:52px;border-radius:8px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;font-size:11px;color:#64748b">—</div>`;
+
+    const barcodesHtml = (Array.isArray(it.barcodes) && it.barcodes.length)
+      ? it.barcodes.join('<br>')
+      : (it.barcode || '—');
+
+    const fmtLoc = (s,b) => (s && (b!==null && b!=='')) ? `${s} / ${b}` : (s || (b ?? '—'));
+    const locHtml = (() => {
+      if (Array.isArray(it.locations) && it.locations.length){
+        return it.locations
+          .map(l => `<span class="chip">${fmtLoc(l.section||'', (l.bin!=null?String(l.bin):''))}</span>`)
+          .join('');
+      }
+      return `<span class="chip">${fmtLoc(it.section||'', (it.bin!=null?String(it.bin):''))}</span>`;
+    })();
+
+    const statusHtml = it.reissue
+      ? '<span class="chip warn">Powtórne wydanie</span>'
+      : '<span class="chip">—</span>';
+
+    const mark = isOk ? '<span class="ok">OK</span>' : '—';
+    const manualChk = `<input type="checkbox" class="pick-manual" ${isOk ? 'checked' : ''} aria-label="Oznacz jako gotowe" style="width:18px;height:18px">`;
+
+    // назва + № лота (№ продубльований тут, щоб на мобілці не губився)
+    const titleCell = `
+      <div class="name">${it.title || '—'}</div>
+      <div class="lot">${it.lotNumber ? it.lotNumber : (it.lotId ? ('Lot #' + String(it.lotId).slice(-4)) : '—')}</div>
+    `;
+
+    tr.innerHTML = `
+      <td class="td-photo">${photoHtml}</td>
+      <td class="td-lot so-muted">${it.lotNumber || '—'}</td>
+      <td class="td-title">${titleCell}</td>
+      <td class="td-barcode so-muted">${barcodesHtml ? `<span class="chip">${barcodesHtml}</span>` : '—'}</td>
+      <td class="td-loc">${locHtml}</td>
+      <td class="td-state">${statusHtml}</td>
+      <td class="td-scan scan-cell">${mark}</td>
+      <td class="td-manual manual-cell">${manualChk}</td>
+    `;
+
+    rows.appendChild(tr);
+  });
+
+
+// стало:
+btnReady && (btnReady.disabled = ((data.pickedCount||0) === 0));
+}
+
+
+async function loadDetails(){
+  boxSummary.textContent = 'Ładowanie…';
+  setLoading();
+  try{
+    const data = await getJSON(`/staff/orders/${encodeURIComponent(invoiceId)}`);
+    renderSummary(data);
+    renderTable(data);
+    keepActiveInView(); // <-- додати
+  }catch(e){
+    const details = e.payload ? (e.payload.substring(0,400)+(e.payload.length>400?'…':'')) : (e.message||'');
+    boxSummary.textContent = `Błąd ładowania ${e.status||''}`.trim();
+    setEmpty(`Błąd: ${details}`);
+    keepActiveInView(); // <-- додати
+  }
+}
+
+    
+      // --- API: lock / release ---
+      async function apiLock(){
+        try{
+          const r = await getJSON(`/staff/orders/${encodeURIComponent(invoiceId)}/lock`, { method:'POST' });
+          setLockUI(r.expiresAt);
+          return true;
+        }catch(e){
+          setLockUI(null);
+          msgItem.innerHTML = `<span class="err">${e.payload || e.message}</span>`;
+          return false;
+        }
+      }
+      async function apiRelease(){
+        try{
+          await getJSON(`/staff/orders/${encodeURIComponent(invoiceId)}/release`, { method:'POST' });
+          setLockUI(null);
+          return true;
+        }catch(e){
+          msgItem.innerHTML = `<span class="err">${e.payload || e.message}</span>`;
+          return false;
+        }
+      }
+    
+      // --- Scan item with auto-lock & retry ---
+      async function scanItemOnce(code){
+        return await getJSON(`/staff/orders/${encodeURIComponent(invoiceId)}/scan-item`, {
+          method:'POST',
+          headers:{ 'Content-Type':'application/json' },
+          body: JSON.stringify({ barcode: code })
+        });
+      }
+      async function onScanClick(){
+  const code = String(scanInput?.value || '').trim();
+  msgItem.textContent = '';
+  if (!code){ msgItem.textContent = 'Wpisz lub zeskanuj kod kreskowy.'; return; }
+
+  try{
+
+   // 1-а спроба
+   let res;
+   try {
+     res = await scanItemOnce(code);
+   } catch(e) {
+     // якщо замовлення не залочене — лочимо і пробуємо ще раз
+     if (e.status === 423 || /ORDER_NOT_LOCKED_BY_YOU/.test(e.payload||'')) {
+       const ok = await apiLock();
+       if (!ok) throw e;
+       res = await scanItemOnce(code); // 2-а спроба після локу
+     } else {
+       throw e;
+     }
+   }
+
+
+   // підсвічуємо знайдений лот
+  markRowOkByLotId(res.lotId);
+
+    msgItem.innerHTML = `<span class="ok">Zeskanowano: ${code}</span>`;
+    if (scanInput) scanInput.value = '';
+
+    await loadDetails(); // оновлює статус, лічильники, %
+  }catch(e){
+    const details = (()=>{
+      if (e.payload) {
+        try{ const j = JSON.parse(e.payload); return j.error || e.payload; }catch{ return e.payload; }
+      }
+      return e.message || 'Błąd skanowania';
+    })();
+    msgItem.innerHTML = `<span class="err">${details}</span>`;
+  }
+}
+    
+      // --- Ready ---
+      async function onReady(){
+        try{
+          const r = await getJSON(`/staff/orders/${encodeURIComponent(invoiceId)}/ready`, { method:'POST' });
+          msgItem.innerHTML = `<span class="ok">Status: ${r.status}</span>`;
+          await loadDetails();
+        }catch(e){
+          msgItem.innerHTML = `<span class="err">${e.payload || e.message}</span>`;
+        }
+      }
+    
+      // --- Scan customer + signature ---
+      // простий canvas підпису
+      let drawing = false, ctx = sigPad?.getContext && sigPad.getContext('2d');
+      if (sigPad && ctx){
+        ctx.lineWidth = 2; ctx.lineCap = 'round';
+        const pos = e => {
+          const r = sigPad.getBoundingClientRect();
+          const x = (e.touches?e.touches[0].clientX:e.clientX) - r.left;
+          const y = (e.touches?e.touches[0].clientY:e.clientY) - r.top;
+          return {x,y};
+        };
+        const start = e => { drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x,p.y); };
+        const move  = e => { if(!drawing) return; const p = pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); };
+        const end   = () => { drawing = false; };
+        sigPad.addEventListener('mousedown', start);
+        sigPad.addEventListener('mousemove', move);
+        sigPad.addEventListener('mouseup', end);
+        sigPad.addEventListener('mouseleave', end);
+        sigPad.addEventListener('touchstart', (e)=>{e.preventDefault(); start(e);});
+        sigPad.addEventListener('touchmove',  (e)=>{e.preventDefault(); move(e);});
+        sigPad.addEventListener('touchend',   (e)=>{e.preventDefault(); end(e);});
+        btnClear && btnClear.addEventListener('click', ()=>{ ctx.clearRect(0,0,sigPad.width,sigPad.height); });
+      }
+    
+      async function onScanCustomer(){
+        const code = String(scanCustomer?.value || '').trim();
+        msgCust.textContent = '';
+        if (!code){ msgCust.textContent = 'Wpisz lub zeskanuj kod klienta.'; return; }
+    
+        try{
+          // auto-lock (на випадок вимог робити операції тільки у замкненому стані)
+          if (!isLockedByMe) await apiLock();
+    
+          const r = await getJSON(`/staff/orders/${encodeURIComponent(invoiceId)}/scan-customer`, {
+            method:'POST',
+            headers:{ 'Content-Type':'application/json' },
+            body: JSON.stringify({ pickupCode: code })
+          });
+    
+          
+          if (r.ok && r.next === 'SIGNATURE') {
+  sigBox && sigBox.classList.remove('hide');
+  msgCust.innerHTML = `<span class="ok">Kod OK – poproś o podpis.</span>`;
+  requestAnimationFrame(keepActiveInView); // <-- додати
+}
+        }catch(e){
+          const details = e.payload || e.message || 'Błąd weryfikacji kodu';
+          msgCust.innerHTML = `<span class="err">${details}</span>`;
+        }
+      }
+
+
+      async function apiPickLot(lotId){
+  return await getJSON(`/staff/orders/${encodeURIComponent(invoiceId)}/pick-lot`, {
+    method: 'POST',
+    headers:{ 'Content-Type':'application/json' },
+    body: JSON.stringify({ lotId })
+  });
+}
+async function apiUnpickLot(lotId){
+  return await getJSON(`/staff/orders/${encodeURIComponent(invoiceId)}/unpick-lot`, {
+    method: 'POST',
+    headers:{ 'Content-Type':'application/json' },
+    body: JSON.stringify({ lotId })
+  });
+}
+// було: async function onManualToggle(ev){
+
+    async function onManualToggle(chk){
+  // було: const chk = ev.currentTarget;  // ❌ це tbody при делегуванні
+  const tr  = chk.closest('tr');
+  const lotId = tr?.dataset?.lotid;
+  if (!lotId) return;
+
+  // тимчасово блокуємо, щоб не тикали кілька разів
+  chk.disabled = true;
+
+  // автолок якщо треба
+  if (!isLockedByMe) {
+    const ok = await apiLock();
+    if (!ok) { chk.checked = !chk.checked; chk.disabled = false; return; }
+  }
+
+  try{
+    if (chk.checked) {
+      await apiPickLot(lotId);
+      tr.classList.add(okRowClass);
+      const cell = tr.querySelector('.scan-cell');
+      if (cell) cell.innerHTML = '<span class="ok">OK</span>';
+      msgItem.innerHTML = `<span class="ok">Oznaczono ręcznie</span>`;
+    } else {
+      await apiUnpickLot(lotId);
+      tr.classList.remove(okRowClass);
+      const cell = tr.querySelector('.scan-cell');
+      if (cell) cell.textContent = '—';
+      msgItem.textContent = 'Cofnięto oznaczenie.';
+    }
+    await loadDetails(); // оновлюємо лічильники/кнопку
+ 
+  }catch(e){
+
+  try {
+    const j = JSON.parse(e.payload || '{}');
+    if (j.error === 'NOT_MARKED') {
+      msgItem.textContent = 'Cofnięto oznaczenie (już było nieoznaczone).';
+      return;
+    }
+  } catch {}
+  chk.checked = !chk.checked;
+  msgItem.innerHTML = `<span class="err">${e.payload || e.message || 'Błąd operacji'}</span>`;
+}
+}
+
+
+async function loadDetails(){
+  boxSummary.textContent = 'Ładowanie…';
+  setLoading();
+  try{
+    const data = await getJSON(`/staff/orders/${encodeURIComponent(invoiceId)}?_ts=${Date.now()}`);
+    renderSummary(data);
+    renderTable(data);
+  }catch(e){
+    const details = e.payload ? (e.payload.substring(0,400)+(e.payload.length>400?'…':'')) : (e.message||'');
+    boxSummary.textContent = `Błąd ładowania ${e.status||''}`.trim();
+    setEmpty(`Błąd: ${details}`);
+  }
+}
+async function onAbortReady(){
+  try{
+    // логічно вимагати lock — як і в інших операціях
+    if (!isLockedByMe) {
+      const ok = await apiLock();
+      if (!ok) return;
+    }
+    const r = await getJSON(`/staff/orders/${encodeURIComponent(invoiceId)}/abort-ready`, { method:'POST' });
+    msgItem.innerHTML = `<span class="ok">Anulowano wydanie. Status: ${r.status}. Przeniesiono do: ${r.reissueSection || '—'}</span>`;
+    await loadDetails();
+  }catch(e){
+    msgItem.innerHTML = `<span class="err">${e.payload || e.message || 'Błąd operacji'}</span>`;
+  }
+}
+
+const btnAbortReady = document.getElementById('btnAbortReady');
+btnAbortReady && btnAbortReady.addEventListener('click', onAbortReady);
+
+  async function onSign(){
+    if (!sigPad) return;
+    try{
+      const dataUrl = sigPad.toDataURL('image/png');
+      const r = await getJSON(`/staff/orders/${encodeURIComponent(invoiceId)}/signature`, {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify({ dataUrl /*, selectedLotIds: [...] */ })
+      });
+
+      const txt = r?.message || 'Wydano.';
+      msgSign.innerHTML = `<span class="ok">✅ ${txt}</span>`;
+      sigBox && sigBox.classList.add('hide');
+
+      // Відпустити лок (на випадок, якщо ще є)
+      await apiRelease();
+
+      // Заблокувати дії, показати успіх і повернутись у чергу персоналу
+      btnReady && (btnReady.disabled = true);
+      btnLock && (btnLock.disabled = true);
+      btnRelease && (btnRelease.disabled = true);
+
+      setTimeout(()=>{ window.location.replace('/staff'); }, 1200);
+    }catch(e){
+      msgSign.innerHTML = `<span class="err">${e.payload || e.message}</span>`;
+    }
+  }
+    
+
+      
+btnLock     && btnLock.addEventListener('click', apiLock);
+btnRelease  && btnRelease.addEventListener('click', apiRelease);
+btnScan     && btnScan.addEventListener('click', onScanClick);
+scanInput   && scanInput.addEventListener('keydown', (ev)=>{ if (ev.key === 'Enter') onScanClick(); });
+btnReady    && btnReady.addEventListener('click', onReady);
+
+btnScanCust && btnScanCust.addEventListener('click', onScanCustomer);
+scanCustomer&& scanCustomer.addEventListener('keydown', (ev)=>{ if (ev.key === 'Enter') onScanCustomer(); });
+btnSign     && btnSign.addEventListener('click', onSign);
+
+
+// стало:
+rows && rows.addEventListener('change', (ev) => {
+  const t = ev.target;
+  if (t && t.matches('input.pick-manual')) {
+    ev.stopPropagation();
+    onManualToggle(t); // ✅ передаємо сам чекбокс
+  }
+});
+      // --- init ---
+      setLockUI(null); // стартово: не залочено
+      loadDetails();
+    });
+
+    </script>
+
+
+</body>
+<%- include('../partials/footer') %>

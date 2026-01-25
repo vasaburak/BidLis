@@ -1,0 +1,75 @@
+<%- include('../partials/header') %>
+<main class="legal-page container">
+  <h1>Polityka plików cookie – BidLis.pl</h1>
+  <p class="legal-meta">Ostatnia aktualizacja: <%= updatedAt %></p>
+
+  <h2>1. Czym są cookies?</h2>
+  <p>Cookies to niewielkie pliki zapisywane w Twoim urządzeniu podczas korzystania z Serwisu. Służą do zapewnienia działania strony, analityki oraz – za zgodą – marketingu.</p>
+
+  <h2>2. Rodzaje cookies</h2>
+  <ul>
+    <li><b>Niezbędne</b> – wymagane do działania Serwisu (logowanie, koszyk/aukcje, bezpieczeństwo, preferencje). Nie możesz ich wyłączyć w panelu cookies.</li>
+    <li><b>Analityczne</b> – pomagają zrozumieć sposób korzystania (zliczanie wizyt, wydajność). Włączane na podstawie zgody.</li>
+    <li><b>Marketingowe</b> – personalizacja treści i reklam; włączane na podstawie zgody.</li>
+  </ul>
+
+  <h2>3. Zarządzanie zgodą</h2>
+  <p>Przy pierwszej wizycie wyświetlamy baner cookies. Zgody możesz zmienić w panelu cookies w Serwisie oraz w ustawieniach przeglądarki. Pamiętaj: wyłączenie niezbędnych cookies jest technicznie niemożliwe, bo uniemożliwiłoby działanie Serwisu.</p>
+
+  <h2>4. Podmioty trzecie</h2>
+  <p>Niektóre cookies pochodzą od zewnętrznych dostawców (np. bramki płatnicze, analityka, LiveChat). Dane mogą być przekazywane poza EOG na podstawie odpowiednich zabezpieczeń.</p>
+
+  <h2>5. Okres przechowywania</h2>
+  <p>Ciasteczka sesyjne wygasają po zamknięciu przeglądarki. Stałe są przechowywane dłużej, zgodnie z ich przeznaczeniem lub do czasu usunięcia przez Ciebie.</p>
+
+  <h2>6. Więcej informacji</h2>
+  <p>Szczegóły o przetwarzaniu danych znajdziesz w <a href="/polityka-prywatnosci">Polityce prywatności</a>. Pytania: <a href="mailto:<%= settings.supportEmail || 'kontakt@bidlis.pl' %>"><%= settings.supportEmail || 'kontakt@bidlis.pl' %></a>.</p>
+</main>
+
+<style>.legal-page{max-width:920px;margin:30px auto;padding:0 16px}.legal-meta{color:#666;font-size:13px;margin:-6px 0 16px}</style>
+<style>
+    /* Ізоляція стилів лише в межах .legal-page */
+    .legal-page{
+      max-width: 980px;
+      margin: 24px auto;
+      padding: 0 16px 48px;
+      background: #ffffff;              /* світлий фон */
+      position: relative;
+      z-index: 1;
+      color: #111827 !important;        /* темний текст за замовчуванням */
+    }
+    /* Примусово темний текст усім нащадкам (перебиваємо глобальні !important) */
+    .legal-page, .legal-page *{
+      color: #111827 !important;
+    }
+    .legal-page h1, .legal-page h2, .legal-page h3{
+      color: #003366 !important;        /* заголовки у корпоративному кольорі */
+    }
+    .legal-page .legal-meta{
+      color: #6b7280 !important;        /* сіра мета-інфо */
+      font-size: 13px;
+      margin: 4px 0 18px;
+      display: block;
+    }
+    .legal-page a{
+      color: #0a58ca !important;
+      text-decoration: underline;
+    }
+    .legal-page a:hover{ text-decoration: none; }
+  
+    .legal-page ul, .legal-page ol{
+      padding-left: 20px;
+      margin: 8px 0 14px;
+    }
+    .legal-page li{ margin: 4px 0; }
+  
+    /* Інфоблоки, якщо використовуєш у тексті */
+    .legal-callout{
+      background:#f9fafb;
+      border:1px solid #e5e7eb;
+      border-radius:8px;
+      padding:12px 14px;
+      margin:12px 0;
+    }
+  </style>
+<%- include('../partials/footer') %>

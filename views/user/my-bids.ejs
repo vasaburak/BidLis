@@ -1,0 +1,245 @@
+<%- include('../partials/header') %>
+
+<div class="my-bids-wrapper">
+  <h2 class="center-heading">Moje licytacje</h2>
+
+  <% if (lots.length === 0) { %>
+    <div class="empty-message-wrapper">
+      <p>Nie brałeś jeszcze udziału w żadnej licytacji.</p>
+    </div>
+  <% } else { %>
+
+    <div id="lotList">
+
+      <div class="category-lots">
+        <% lots.forEach(lot => { %>
+          <%- include('../partials/lot-card', { lot, user }) %>
+        <% }) %>
+      </div>
+    </div>
+
+  <% } %>
+</div>
+
+
+<script type="text/template" id="lot-images-json">
+  <%- JSON.stringify(lots.reduce((acc, lot) => {
+    acc[lot._id] = lot.images;
+    return acc;
+  }, {})) %>
+</script>
+
+<script>
+
+async function toggleFavorite(lotId, button) {
+  try {
+    // Заборона стандартної дії (якщо раптом в button у формі)
+    if (event) event.preventDefault?.();
+
+    // Надсилання запиту на сервер
+    const res = await fetch(`/favorites/toggle/${lotId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+
+    const data = await res.json();
+
+    if (data.error === 'not_logged_in') {
+      alert('Musisz być zalogowany, aby dodać do ulubionych.');
+    } else if (data.success) {
+      // Дочекайся відповіді від сервера — тільки тоді міняй клас
+      button.classList.toggle('active');
+
+      // Показати повідомлення (необов’язково, але красиво)
+      const msg = document.getElementById('fav-message');
+      if (msg) {
+        msg.textContent = data.message || 'Zaktualizowano';
+        msg.style.display = 'block';
+
+        // Автоматично сховати через 2 сек
+        setTimeout(() => {
+          msg.style.display = 'none';
+          msg.textContent = '';
+        }, 2000);
+      }
+    } else {
+      alert('❌ Błąd: nie udało się zapisać.');
+    }
+  } catch (err) {
+    console.error('💥 Błąd serwera:', err);
+    alert('⚠️ Wystąpił błąd serwera.');
+  }
+}
+
+</script>
+<script>
+  let imageIndexes = {};
+  let lotImages = {};
+
+  function initBidScripts() {
+    lotImages = JSON.parse(document.getElementById('lot-images-json')?.textContent || '{}');
+    imageIndexes = {};
+    for (const lotId in lotImages) imageIndexes[lotId] = 0;
+
+    updateCountdowns();
+    setInterval(updateCountdowns, 1000);
+  }
+
+  function nextImage(lotId) {
+    const images = lotImages[lotId];
+    if (!images || images.length === 0) return;
+    imageIndexes[lotId] = (imageIndexes[lotId] + 1) % images.length;
+    document.getElementById('slider-image-' + lotId).src = images[imageIndexes[lotId]];
+  }
+
+  function prevImage(lotId) {
+    const images = lotImages[lotId];
+    if (!images || images.length === 0) return;
+    imageIndexes[lotId] = (imageIndexes[lotId] - 1 + images.length) % images.length;
+    document.getElementById('slider-image-' + lotId).src = images[imageIndexes[lotId]];
+  }
+
+
+  function updateCountdowns() {
+  const now = Date.now();
+  const blinkOn = Math.floor(now / 1000) % 2 === 0; // міняється щосекунди
+  const colon = blinkOn ? ':' : ' '; // двокрапка або пробіл
+
+  document.querySelectorAll('.lot-row--timer').forEach(wrapper => {
+    const timerEl = wrapper.querySelector('.lot-timer-text');
+    if (!timerEl) return;
+
+    const endTime = new Date(wrapper.dataset.endtime).getTime();
+    if (!endTime) return;
+
+    const distance = endTime - now;
+    if (distance <= 0) {
+      timerEl.textContent = "Zakończono";
+      return;
+    }
+
+    const d = Math.floor(distance / (1000 * 60 * 60 * 24));
+    const h = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    const m = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+    const s = Math.floor((distance % (1000 * 60)) / 1000);
+
+    let text;
+    if (d > 0) {
+      // Дні і години
+      text = `${d}d${colon}${h}g`;
+    } else if (h > 0) {
+      // Години і хвилини
+      text = `${h}g${colon}${m}m`;
+    } else if (m > 0) {
+      // Хвилини і секунди
+      text = `${m}m${colon}${s}s`;
+    } else {
+      // Лише секунди
+      text = `00${colon}${s}s`;
+    }
+
+    timerEl.textContent = text;
+  });
+}
+
+  function toggleFilterDropdown() {
+    document.getElementById('mainFilterDropdown')?.classList.toggle('active');
+  }
+
+  function applySort(value, label, element) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('sort', value);
+    window.location.href = url.toString();
+  }
+
+  function resetFilters() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('sort');
+    window.location.href = url.pathname;
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.filter-dropdown-wrapper')) {
+      document.getElementById('mainFilterDropdown')?.classList.remove('active');
+    }
+  });
+
+  document.addEventListener('DOMContentLoaded', () => {
+    initBidScripts();
+
+    // Прив’язка кнопок фільтрів
+    document.querySelectorAll('.filter-option').forEach(el => {
+      el.addEventListener('click', () => {
+        const sortVal = el.dataset.sort;
+        const label = el.dataset.label || el.innerText;
+        applySort(sortVal, label, el);
+      });
+    });
+
+    // Якщо вже є sort у URL — підсвітити
+    const sort = new URLSearchParams(window.location.search).get('sort');
+    if (sort) {
+      const activeOption = document.querySelector(`.filter-option[data-sort="${sort}"]`);
+      if (activeOption) {
+        activeOption.classList.add('active');
+        document.getElementById('filterBtnText').innerText = activeOption.innerText;
+      }
+    }
+  });
+</script>
+
+
+<!-- Кнопка "вгору" -->
+<button id="scrollToTopBtn" title="Do góry">↑</button>
+
+
+
+<!-- Скрипт -->
+<script>
+  window.onscroll = function() {
+    const btn = document.getElementById("scrollToTopBtn");
+    if (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300) {
+      btn.style.display = "block";
+    } else {
+      btn.style.display = "none";
+    }
+  };
+
+  document.getElementById("scrollToTopBtn").addEventListener("click", function() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+</script>
+
+
+<style>
+  @media (max-width: 768px) {
+.category-lots {
+grid-template-columns: repeat(2, 1fr);
+}
+
+
+.body.homepage {
+  
+  background-size: 370px;
+  background-color: #fdfdfd;
+}
+
+  body {
+    margin: 5px;
+    padding-top: 115px;
+    background-size: 370px;
+    font-family: 'Arial', sans-serif;
+    color: #ffffff;
+    overflow-x: hidden;
+  }
+}
+
+/* Зображення */
+.lot-card img {
+width: 100%;
+object-fit: contain;
+border-radius: 6px;
+}
+</style>
+
+<%- include('../partials/footer') %>

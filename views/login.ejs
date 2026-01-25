@@ -1,0 +1,224 @@
+<%- include('partials/header') %>
+
+<style>
+  .auth-page {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 80px 20px 100px;
+    min-height: calc(100vh - 150px);
+    box-sizing: border-box;
+  }
+
+  .form-box {
+    background: rgba(255, 255, 255, 0.95);
+    padding: 35px 30px;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    max-width: 400px;
+    width: 100%;
+    box-sizing: border-box;
+    backdrop-filter: blur(4px);
+  }
+
+  .form-box img.logo {
+    display: block;
+    margin: 0 auto 20px auto;
+    width: 100px;
+  }
+
+  .form-box h2 {
+    text-align: center;
+    margin-bottom: 25px;
+    color: #333;
+  }
+
+  .form-box input,
+  .form-box button {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 15px;
+    border-radius: 8px;
+    box-sizing: border-box;
+  }
+
+  .form-box input {
+    border: 1px solid #ccc;
+    font-size: 15px;
+  }
+
+  .form-box button {
+    background-color: #e67e22;
+    color: white;
+    font-weight: bold;
+    border: none;
+    font-size: 16px;
+    cursor: pointer;
+  }
+
+  .form-box button:hover {
+    background-color: #cf711f;
+  }
+
+  .form-box a {
+    color: #e67e22;
+    text-decoration: none;
+    font-size: 14px;
+    display: block;
+    text-align: center;
+  }
+
+  .register-link {
+    margin-top: 20px;
+    text-align: center;
+  }
+
+  .register-link p {
+    margin-bottom: 8px;
+    font-size: 14px;
+    color: #555;
+  }
+
+  .register-link a {
+    color: #e67e22;
+    font-weight: bold;
+  }
+
+  .register-link a:hover {
+    text-decoration: underline;
+  }
+</style>
+
+<main class="auth-page">
+  <div class="form-box">
+    <img src="/img/logo.png" alt="BidLis Logo" class="logo" />
+    <h2>Zaloguj się</h2>
+    <form method="POST" action="/login">
+      <% if (error) { %>
+        <div class="error-box"><%= error %></div>
+      <% } %>
+      <input type="email" name="email" placeholder="Adres e-mail" required />
+      <input type="password" name="password" placeholder="Hasło" required />
+      <button type="submit">Zaloguj się</button>
+    </form>
+    <a href="/forgot-password">Nie pamiętasz hasła?</a>
+    <div class="register-link">
+      <p>Nie masz konta?</p>
+      <a href="/register">Zarejestruj się</a>
+    </div>
+  </div>
+</main>
+<script>
+  /*
+    Keyboard-safe focus:
+    - Не дає сторінці «скакати».
+    - На мобільних піднімає активне поле саме над клавіатурою (мінімальною прокруткою).
+    - На десктопі — нічого не робить.
+  */
+  (function () {
+    const vv = window.visualViewport;
+    const isMobileUA = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent);
+    if (!vv || !isMobileUA) return;
+  
+    const HEADER_SELECTORS = ['[data-header]', '.site-header', '.header', '.main-header'];
+    const findHeader = () => {
+      for (const sel of HEADER_SELECTORS) {
+        const el = document.querySelector(sel);
+        if (el) return el;
+      }
+      return null;
+    };
+  
+    const isEditable = (el) => el && (
+      el.tagName === 'INPUT' ||
+      el.tagName === 'TEXTAREA' ||
+      el.tagName === 'SELECT' ||
+      el.isContentEditable
+    );
+  
+    // Найближчий скрол-контейнер (або window)
+    function getScrollContainer(el) {
+      let cur = el && el.parentElement;
+      while (cur && cur !== document.body) {
+        const cs = getComputedStyle(cur);
+        const oy = cs.overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && cur.scrollHeight > cur.clientHeight) return cur;
+        cur = cur.parentElement;
+      }
+      return window;
+    }
+  
+    function getHeaderBottom() {
+      const h = findHeader();
+      if (!h) return 0;
+      const r = h.getBoundingClientRect();
+      // Якщо header sticky/fixed зверху — беремо його нижній край як safe-top
+      return Math.max(0, r.bottom);
+    }
+  
+    // Додаємо динамічний нижній відступ, щоб був куди прокрутити контент поверх клавіатури
+    function setBottomPadding(px) {
+      // Тримаємо просто на body: мінімально інвазивно
+      document.body.style.paddingBottom = px > 0 ? (px + 8) + 'px' : '';
+    }
+  
+    let active = null;
+    let scroller = window;
+    let rafId = 0;
+  
+    function ensureVisible() {
+      if (!active) return;
+  
+      const rect = active.getBoundingClientRect();
+      const safeTop = getHeaderBottom() + 8;       // запас під хедер
+      const safeBottom = vv.height - 12;           // трохи відступу від низу
+  
+      // Висота клавіатури ≈ (вікно - видима висота - офсет)
+      const kbHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setBottomPadding(kbHeight);
+  
+      // Мінімальний дельта-скролл
+      let delta = 0;
+      if (rect.bottom > safeBottom) {
+        delta = rect.bottom - safeBottom;          // інпут «під» клавіатурою — прокрутити вниз
+      } else if (rect.top < safeTop) {
+        delta = rect.top - safeTop;                // інпут «під хедером» — прокрутити вгору (негатив)
+      } else {
+        delta = 0;                                 // вже в безпечній зоні
+      }
+      if (!delta) return;
+  
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        if (scroller === window) {
+          window.scrollBy({ top: delta, left: 0, behavior: 'auto' }); // коротко і без «стрибка вгору»
+        } else {
+          scroller.scrollTop += delta;
+        }
+      });
+    }
+  
+    // Події
+    document.addEventListener('focusin', (e) => {
+      if (!isEditable(e.target)) return;
+      active = e.target;
+      scroller = getScrollContainer(active);
+      // Дамо браузеру відкрити клавіатуру та перелайаутитись
+      setTimeout(ensureVisible, 0);
+    }, { passive: true });
+  
+    document.addEventListener('focusout', (e) => {
+      if (e.target === active) {
+        active = null;
+        // Після втрати фокусу прибираємо додатковий відступ
+        setTimeout(() => setBottomPadding(0), 50);
+      }
+    }, { passive: true });
+  
+    // Коли клавіатура змінює розміри/положення — перевіряємо ще раз
+    vv.addEventListener('resize', () => { setTimeout(ensureVisible, 0); });
+    vv.addEventListener('scroll',  () => { setTimeout(ensureVisible, 0); });
+  
+  })();
+  </script>
+<%- include('partials/footer') %>

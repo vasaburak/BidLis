@@ -1,0 +1,21 @@
+{
+    "login": "Zaloguj się",
+    "logout": "Wyloguj się",
+    "queue": "Twoja kolejka",
+    "queue_number": "Twój numer w kolejce",
+    "eta": "Szacowany czas oczekiwania",
+    "readiness": "Gotowość zamówienia",
+    "progress": "Postęp",
+    "show_barcode": "Pokaż mój kod kreskowy",
+    "show_qr": "Pokaż mój QR",
+    "wins": "Twoje wygrane",
+    "ready_to_pick": "Gotowe do kompletacji",
+    "no_orders": "Brak zamówień",
+    "status": "Status",
+    "pending_pick": "Oczekuje na kompletację",
+    "in_progress": "W realizacji (kompletacja)",
+    "ready_for_pickup": "Gotowe do odbioru",
+    "delivered": "Wydane / Odebrane",
+    "canceled": "Anulowane",
+    "error": "Błąd"
+  }

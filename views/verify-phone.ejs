@@ -1,0 +1,239 @@
+<%- include('partials/header') %>
+
+<title>Potwierdź numer telefonu | BidLis</title>
+
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+    background-size: 300px;
+  }
+
+  main.verify-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: calc(100vh - 180px);
+    padding: 40px 20px;
+    box-sizing: border-box;
+  }
+
+  .verify-box {
+    background: rgba(255, 255, 255, 0.95);
+    padding: 35px;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    max-width: 420px;
+    width: 100%;
+    text-align: center;
+  }
+
+  .verify-box h2 {
+    color: #333;
+    margin-bottom: 15px;
+    font-size: 22px;
+  }
+
+  .verify-box p {
+    color: #555;
+    font-size: 15px;
+    margin-bottom: 20px;
+  }
+
+  .verify-box strong {
+    color: #000;
+  }
+
+  .verify-box input {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 15px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-size: 15px;
+    box-sizing: border-box;
+  }
+
+  .verify-box button {
+    width: 100%;
+    padding: 12px;
+    background-color: #e67e22;
+    color: white;
+    font-weight: bold;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    cursor: pointer;
+    margin-bottom: 10px;
+  }
+
+  .verify-box button:hover {
+    background-color: #cf711f;
+  }
+
+  .verify-box .links {
+    margin-top: 15px;
+  }
+
+  .verify-box .links button,
+  .verify-box .links a {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 14px;
+    color: #e67e22;
+    text-decoration: underline;
+    cursor: pointer;
+    display: block;
+    margin-top: 8px;
+  }
+
+  .verify-box .links a:hover,
+  .verify-box .links button:hover {
+    text-decoration: none;
+  }
+
+  .error-message {
+    color: red;
+    margin-bottom: 10px;
+    font-size: 14px;
+  }
+</style>
+
+<main class="verify-wrapper">
+  <div class="verify-box">
+    <h2>Potwierdź numer telefonu</h2>
+    <p>Wysłaliśmy kod SMS na Twój numer: <strong><%= phone %></strong></p>
+
+    <% if (error) { %>
+      <div class="error-message"><%= error %></div>
+    <% } %>
+
+    <form method="POST" action="/verify-phone">
+      <input type="text" name="code" placeholder="Wprowadź kod weryfikacyjny" required />
+      <button type="submit">Potwierdź</button>
+    </form>
+
+    <div class="links">
+      <form method="POST" action="/resend-code">
+        <button type="submit">Nie otrzymałeś kodu? Wyślij ponownie</button>
+      </form>
+      <a href="/register">← Wróć do formularza rejestracji</a>
+    </div>
+  </div>
+</main>
+<script>
+  /*
+    Keyboard-safe focus:
+    - Не дає сторінці «скакати».
+    - На мобільних піднімає активне поле саме над клавіатурою (мінімальною прокруткою).
+    - На десктопі — нічого не робить.
+  */
+  (function () {
+    const vv = window.visualViewport;
+    const isMobileUA = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent);
+    if (!vv || !isMobileUA) return;
+  
+    const HEADER_SELECTORS = ['[data-header]', '.site-header', '.header', '.main-header'];
+    const findHeader = () => {
+      for (const sel of HEADER_SELECTORS) {
+        const el = document.querySelector(sel);
+        if (el) return el;
+      }
+      return null;
+    };
+  
+    const isEditable = (el) => el && (
+      el.tagName === 'INPUT' ||
+      el.tagName === 'TEXTAREA' ||
+      el.tagName === 'SELECT' ||
+      el.isContentEditable
+    );
+  
+    // Найближчий скрол-контейнер (або window)
+    function getScrollContainer(el) {
+      let cur = el && el.parentElement;
+      while (cur && cur !== document.body) {
+        const cs = getComputedStyle(cur);
+        const oy = cs.overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && cur.scrollHeight > cur.clientHeight) return cur;
+        cur = cur.parentElement;
+      }
+      return window;
+    }
+  
+    function getHeaderBottom() {
+      const h = findHeader();
+      if (!h) return 0;
+      const r = h.getBoundingClientRect();
+      // Якщо header sticky/fixed зверху — беремо його нижній край як safe-top
+      return Math.max(0, r.bottom);
+    }
+  
+    // Додаємо динамічний нижній відступ, щоб був куди прокрутити контент поверх клавіатури
+    function setBottomPadding(px) {
+      // Тримаємо просто на body: мінімально інвазивно
+      document.body.style.paddingBottom = px > 0 ? (px + 8) + 'px' : '';
+    }
+  
+    let active = null;
+    let scroller = window;
+    let rafId = 0;
+  
+    function ensureVisible() {
+      if (!active) return;
+  
+      const rect = active.getBoundingClientRect();
+      const safeTop = getHeaderBottom() + 8;       // запас під хедер
+      const safeBottom = vv.height - 12;           // трохи відступу від низу
+  
+      // Висота клавіатури ≈ (вікно - видима висота - офсет)
+      const kbHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setBottomPadding(kbHeight);
+  
+      // Мінімальний дельта-скролл
+      let delta = 0;
+      if (rect.bottom > safeBottom) {
+        delta = rect.bottom - safeBottom;          // інпут «під» клавіатурою — прокрутити вниз
+      } else if (rect.top < safeTop) {
+        delta = rect.top - safeTop;                // інпут «під хедером» — прокрутити вгору (негатив)
+      } else {
+        delta = 0;                                 // вже в безпечній зоні
+      }
+      if (!delta) return;
+  
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        if (scroller === window) {
+          window.scrollBy({ top: delta, left: 0, behavior: 'auto' }); // коротко і без «стрибка вгору»
+        } else {
+          scroller.scrollTop += delta;
+        }
+      });
+    }
+  
+    // Події
+    document.addEventListener('focusin', (e) => {
+      if (!isEditable(e.target)) return;
+      active = e.target;
+      scroller = getScrollContainer(active);
+      // Дамо браузеру відкрити клавіатуру та перелайаутитись
+      setTimeout(ensureVisible, 0);
+    }, { passive: true });
+  
+    document.addEventListener('focusout', (e) => {
+      if (e.target === active) {
+        active = null;
+        // Після втрати фокусу прибираємо додатковий відступ
+        setTimeout(() => setBottomPadding(0), 50);
+      }
+    }, { passive: true });
+  
+    // Коли клавіатура змінює розміри/положення — перевіряємо ще раз
+    vv.addEventListener('resize', () => { setTimeout(ensureVisible, 0); });
+    vv.addEventListener('scroll',  () => { setTimeout(ensureVisible, 0); });
+  
+  })();
+  </script>
+<%- include('partials/footer') %>

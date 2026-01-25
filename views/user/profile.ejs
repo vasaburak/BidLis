@@ -1,0 +1,297 @@
+<%- include('../partials/header') %>
+
+<div class="profile-page">
+  <div class="account-wrapper">
+    <h2>Twój profil</h2>
+
+    <% if (error) { %>
+      <div class="alert error"><%= error %></div>
+    <% } %>
+    <% if (success) { %>
+      <div class="alert success"><%= success %></div>
+    <% } %>
+
+    <form action="/my-account" method="POST">
+      <label>Imię i nazwisko:</label>
+      <input type="text" name="name" value="<%= user.name %>" required>
+
+      <label>Email:</label>
+      <input type="email" name="email" value="<%= user.email %>" required>
+
+      <label>Telefon:</label>
+      <input type="text" name="phone" value="<%= user.phone %>">
+
+      <label>ID użytkownika:</label>
+      <input type="text" value="<%= user._id %>" disabled>
+
+      <button type="submit">Zapisz zmiany</button>
+    </form>
+
+    <h3>Zmiana hasła</h3>
+    <form action="/change-password" method="POST">
+      <label>Aktualne hasło:</label>
+      <div class="password-container">
+        <input type="password" name="currentPassword" id="currentPassword" required>
+        <i class="toggle-password" onclick="togglePassword('currentPassword', this)">👁️</i>
+      </div>
+
+      <label>Nowe hasło:</label>
+      <div class="password-container">
+        <input type="password" name="newPassword" id="newPassword" required>
+        <i class="toggle-password" onclick="togglePassword('newPassword', this)">👁️</i>
+      </div>
+
+      <button type="submit">Zmień hasło</button>
+    </form>
+  </div>
+</div>
+
+<style>
+
+      @media (min-width: 769px) {
+body {
+  margin: 5px;
+  padding-top: 58px;
+  background-size: 370px;
+  font-family: 'Arial', sans-serif;
+  color: #ffffff;
+  overflow-x: hidden;
+}
+  }
+  .profile-page {
+    padding: 60px 20px 20px;
+    min-height: 100vh;
+  }
+
+  .account-wrapper {
+    max-width: 600px;
+    margin: 0 auto;
+    background: white;
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    font-family: sans-serif;
+  }
+
+  .account-wrapper h2, .account-wrapper h3 {
+    color: #003366;
+    margin-bottom: 20px;
+  }
+
+  .account-wrapper label {
+    display: block;
+    margin-top: 20px;
+    font-weight: bold;
+    color: #003366;
+  }
+
+  .account-wrapper input {
+    width: 100%;
+    padding: 10px;
+    margin-top: 5px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 16px;
+    box-sizing: border-box;
+  }
+
+  .account-wrapper button {
+    margin-top: 20px;
+    background-color: #F57600;
+    color: white;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+    width: 100%;
+  }
+
+  .password-container {
+    position: relative;
+  }
+
+  .password-container .toggle-password {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    cursor: pointer;
+    font-size: 18px;
+    color: #555;
+  }
+
+  .alert {
+    margin: 15px 0;
+    padding: 10px;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+
+  .alert.error {
+    background: #f8d7da;
+    color: #721c24;
+  }
+
+  .alert.success {
+    background: #d4edda;
+    color: #155724;
+  }
+
+  @media (max-width: 600px) {
+    .account-wrapper {
+      padding: 20px;
+    }
+  }
+  /* --- MOBILE-ONLY FIXES FOR KEYBOARD / VIEWPORT --- */
+@media (max-width: 768px) {
+  /* якщо хедер fixed/sticky ~58px, даємо простір і на мобільному */
+  body { padding-top: 58px; }
+
+  /* уникнути стрибків через 100vh — використовуємо 100dvh на мобільному */
+  .profile-page {
+    min-height: 100dvh; /* реальна висота видимої області */
+    padding: 60px 16px 20px;
+  }
+
+  /* гарантія проти авто‑зуму iOS: 16px уже є, але лишимо тут на випадок локальних перевизначень */
+  .account-wrapper input,
+  .account-wrapper textarea,
+  .account-wrapper select {
+    font-size: 16px;
+  }
+
+  /* дрібний UX‑твік, щоб іконка ока не перекривала текст */
+  .password-container .toggle-password {
+    right: 12px;
+  }
+}
+</style>
+
+<script>
+  function togglePassword(inputId, icon) {
+    const input = document.getElementById(inputId);
+    if (input.type === "password") {
+      input.type = "text";
+      icon.textContent = "🙈";
+    } else {
+      input.type = "password";
+      icon.textContent = "👁️";
+    }
+  }
+</script>
+
+<script>
+  /*
+    Keyboard-safe focus:
+    - Не дає сторінці «скакати».
+    - На мобільних піднімає активне поле саме над клавіатурою (мінімальною прокруткою).
+    - На десктопі — нічого не робить.
+  */
+  (function () {
+    const vv = window.visualViewport;
+    const isMobileUA = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent);
+    if (!vv || !isMobileUA) return;
+  
+    const HEADER_SELECTORS = ['[data-header]', '.site-header', '.header', '.main-header'];
+    const findHeader = () => {
+      for (const sel of HEADER_SELECTORS) {
+        const el = document.querySelector(sel);
+        if (el) return el;
+      }
+      return null;
+    };
+  
+    const isEditable = (el) => el && (
+      el.tagName === 'INPUT' ||
+      el.tagName === 'TEXTAREA' ||
+      el.tagName === 'SELECT' ||
+      el.isContentEditable
+    );
+  
+    // Найближчий скрол-контейнер (або window)
+    function getScrollContainer(el) {
+      let cur = el && el.parentElement;
+      while (cur && cur !== document.body) {
+        const cs = getComputedStyle(cur);
+        const oy = cs.overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && cur.scrollHeight > cur.clientHeight) return cur;
+        cur = cur.parentElement;
+      }
+      return window;
+    }
+  
+    function getHeaderBottom() {
+      const h = findHeader();
+      if (!h) return 0;
+      const r = h.getBoundingClientRect();
+      // Якщо header sticky/fixed зверху — беремо його нижній край як safe-top
+      return Math.max(0, r.bottom);
+    }
+  
+    // Додаємо динамічний нижній відступ, щоб був куди прокрутити контент поверх клавіатури
+    function setBottomPadding(px) {
+      // Тримаємо просто на body: мінімально інвазивно
+      document.body.style.paddingBottom = px > 0 ? (px + 8) + 'px' : '';
+    }
+  
+    let active = null;
+    let scroller = window;
+    let rafId = 0;
+  
+    function ensureVisible() {
+      if (!active) return;
+  
+      const rect = active.getBoundingClientRect();
+      const safeTop = getHeaderBottom() + 8;       // запас під хедер
+      const safeBottom = vv.height - 12;           // трохи відступу від низу
+  
+      // Висота клавіатури ≈ (вікно - видима висота - офсет)
+      const kbHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setBottomPadding(kbHeight);
+  
+      // Мінімальний дельта-скролл
+      let delta = 0;
+      if (rect.bottom > safeBottom) {
+        delta = rect.bottom - safeBottom;          // інпут «під» клавіатурою — прокрутити вниз
+      } else if (rect.top < safeTop) {
+        delta = rect.top - safeTop;                // інпут «під хедером» — прокрутити вгору (негатив)
+      } else {
+        delta = 0;                                 // вже в безпечній зоні
+      }
+      if (!delta) return;
+  
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        if (scroller === window) {
+          window.scrollBy({ top: delta, left: 0, behavior: 'auto' }); // коротко і без «стрибка вгору»
+        } else {
+          scroller.scrollTop += delta;
+        }
+      });
+    }
+  
+    // Події
+    document.addEventListener('focusin', (e) => {
+      if (!isEditable(e.target)) return;
+      active = e.target;
+      scroller = getScrollContainer(active);
+      // Дамо браузеру відкрити клавіатуру та перелайаутитись
+      setTimeout(ensureVisible, 0);
+    }, { passive: true });
+  
+    document.addEventListener('focusout', (e) => {
+      if (e.target === active) {
+        active = null;
+        // Після втрати фокусу прибираємо додатковий відступ
+        setTimeout(() => setBottomPadding(0), 50);
+      }
+    }, { passive: true });
+  
+    // Коли клавіатура змінює розміри/положення — перевіряємо ще раз
+    vv.addEventListener('resize', () => { setTimeout(ensureVisible, 0); });
+    vv.addEventListener('scroll',  () => { setTimeout(ensureVisible, 0); });
+  
+  })();
+  </script>
+<%- include('../partials/footer') %>

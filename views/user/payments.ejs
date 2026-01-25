@@ -1,0 +1,1064 @@
+<%- include('../partials/header') %>
+
+<div class="payment-container">
+  <!-- ЛІВА КАРТКА: SALDO -->
+  <div class="wallet-wrapper">
+    <div class="wallet-box" style="margin-bottom:18px; border:1px solid #ddd; border-radius:8px; padding:16px;">
+      <h3 style="margin:0 0 10px; color:#003366;">Saldo konta</h3>
+      <%
+        const minBal = Number((settings && settings.minBalanceForBids) || 20);
+        const lowBal = Number(balance || 0) < minBal;
+      %>
+      <p style="margin:0 0 10px; font-weight:700;">
+        <span class="<%= lowBal ? 'balance balance--low' : 'balance balance--ok' %>">
+          Aktualne Saldo: <%= Number(balance || 0).toFixed(2) %> zł
+        </span>
+      </p>
+
+      <!-- MINI OKNO: informacja przed doładowaniem salda -->
+<div id="topupInfoModal" class="topup-overlay" hidden>
+  <div class="topup-card" role="dialog" aria-modal="true" aria-labelledby="topupTitle">
+    <div class="topup-header">
+      <h3 id="topupTitle">Informacja o saldzie</h3>
+      <button type="button" class="topup-close" aria-label="Zamknij">×</button>
+    </div>
+
+    <div class="topup-body">
+      <ul class="topup-points">
+        <li>Saldo służy do zabezpieczenia licytacji i rozliczeń w serwisie.</li>
+        <li><strong>Nie możesz nim bezpośrednio opłacić wygranego lotu</strong> (płatność za przedmiot jest realizowana osobno).</li>
+        <li>Środki możesz <strong>wypłacić w każdej chwili</strong>.</li>
+        <li>Jeśli powstanie zaległość za nieopłacony wygrany lot, saldo może zostać <strong>wykorzystane do pokrycia długu</strong>.</li>
+      </ul>
+      <p class="topup-note">Klikając „Rozumiem i kontynuuj”, przejdziesz do doładowania salda do wybranego poziomu.</p>
+    </div>
+
+    <div class="topup-actions">
+      <button type="button" class="btn-cancel">Anuluj</button>
+      <button type="button" class="btn-continue">Rozumiem i kontynuuj</button>
+    </div>
+  </div>
+</div>
+      <form method="POST" action="/payments/topup" style="display:flex; gap:10px; flex-wrap:wrap;">
+        <input type="hidden" name="target" value="<%= (settings.topUpTargets||[50,100])[0] %>">
+        <input type="hidden" name="returnTo" value="<%= query.returnTo || '' %>"><!--  ⬅️ ДОДАНО -->
+        <button class="btn-save" type="submit">
+          Doładuj do <%= (settings.topUpTargets||[50,100])[0] %> zł
+          <small style="display:block; font-weight:400;">
+            do zapłaty: <%= topupOptions?.[0]?.payAmount?.toFixed?.(2) || '0.00' %> zł
+          </small>
+        </button>
+      </form>
+
+     
+      <form method="POST" action="/payments/topup" style="margin-top:8px;">
+        <input type="hidden" name="target" value="<%= (settings.topUpTargets||[50,100])[1] %>">
+        <input type="hidden" name="returnTo" value="<%= query.returnTo || '' %>"><!--  ⬅️ ДОДАНО -->
+        <button class="btn-save" type="submit">
+          Doładuj do <%= (settings.topUpTargets||[50,100])[1] %> zł
+          <small style="display:block; font-weight:400;">
+            do zapłaty: <%= topupOptions?.[1]?.payAmount?.toFixed?.(2) || '0.00' %> zł
+          </small>
+        </button>
+      </form>
+
+      <form method="POST" action="/payments/withdraw" style="margin-top:10px;">
+        <button
+          class="btn-show-details2233"
+          type="submit"
+          <% if ((totalDebt || 0) > 0) { %> disabled title="Masz zadłużenia — najpierw je opłać." style="opacity:.6; cursor:not-allowed;" <% } %>
+        >
+          Wypłać środki
+        </button>
+      </form>
+      
+      <% if ((totalDebt || 0) > 0) { %>
+        <p style="margin-top:6px; font-size:13px; color:#c1121f; font-weight:700;">
+          ⚠️ Wypłata zablokowana. Opłać najpierw zaległości (poniżej).
+        </p>
+        <% if (debts && debts.length > 0) { %>
+          <div class="debt-hint" role="alert" aria-live="polite">
+            <div class="debt-hint__title">Masz aktywne zadłużenie</div>
+            <p class="debt-hint__text">
+              Aby opłacić, wybierz dług z listy na dole strony.
+            </p>
+            <ol class="debt-hint__steps">
+              <li>Kliknij <strong>„📂 Pokaż zadłużenia”</strong>.</li>
+              <li>Przy wybranym długu naciśnij <strong>„Zapłać dług”</strong>.</li>
+            </ol>
+            <button type="button" class="btn-show-details123" id="goToDebtsBtn">
+              Przejdź do listy długów
+            </button>
+          </div>
+        <% } %>
+
+      <% } %>
+
+
+      <p style="font-size:12px; color:#555; margin-top:8px;">
+        Uwaga: środki mogą być automatycznie użyte do spłaty zadłużeń.
+      </p>
+      <!-- === ІСТОРІЯ БАЛАНСУ: кнопка та контейнер === -->
+<button id="toggleBalanceHistory" class="btn-show-details" style="margin-top:8px;">
+  📜 Pokaż historię salda
+</button>
+
+<div id="balanceHistoryContent" style="display:none; margin-top:10px;">
+  <% if (balanceTxs && balanceTxs.length) { %>
+    <ul id="balanceHistoryList" class="balance-history-list">
+      <% balanceTxs.forEach(function(tx, i){ %>
+        <li class="balance-history-item"
+            data-created="<%= tx.createdAt?.toISOString?.() %>"
+            data-type="<%= tx.type %>">
+          <div class="bh-row">
+            <span class="bh-date">
+              <%= new Date(tx.createdAt).toLocaleString("pl-PL") %>
+            </span>
+            <span class="bh-type">
+              <% if (tx.type === 'topup') { %>💹 Doładowanie
+              <% } else if (tx.type === 'withdraw') { %>💸 Wypłata
+              <% } else if (tx.type === 'debit_debt') { %>🏷️ Spłata zadłużenia
+              <% } %>
+            </span>
+            <span class="bh-amount <%= tx.signAmount >= 0 ? 'plus' : 'minus' %>">
+              <%= (tx.signAmount >= 0 ? '+' : '−') %><%= Math.abs(tx.signAmount).toFixed(2) %> zł
+            </span>
+          </div>
+
+          <div class="bh-meta">
+            <span class="bh-balance">
+              Saldo: <%= tx.balanceBefore.toFixed(2) %> → <strong><%= tx.balanceAfter.toFixed(2) %></strong> zł
+            </span>
+            <% if (tx.type === 'debit_debt' && tx.debt) { %>
+              <div class="bh-debt">
+                Za dług: <strong><%= tx.debt.lotTitle %></strong>
+                (<%= tx.debt.amount.toFixed(2) %> zł)
+                <% if (tx.debt.isPaid) { %> — <span class="status-paid">Opłacony</span><% } %>
+              </div>
+            <% } %>
+            <% if (tx.note) { %>
+              <div class="bh-note">Notatka: <%= tx.note %></div>
+            <% } %>
+          </div>
+        </li>
+      <% }) %>
+    </ul>
+
+    <div class="history-pagination" id="balanceHistoryPager">
+      <button type="button" onclick="changeBalancePage(-1)">←</button>
+      <span id="balanceHistoryPageInfo"></span>
+      <button type="button" onclick="changeBalancePage(1)">→</button>
+    </div>
+  <% } else { %>
+    <p class="no-history">Brak historii salda.</p>
+  <% } %>
+</div>
+
+    </div>
+  </div>
+
+
+  <!-- ПРАВА КАРТКА: ДОДАТИ МЕТОД ОПЛАТИ -->
+  <div class="payment-wrapper">
+    
+    <h2>Dodaj metodę płatności</h2>
+    <div id="paymentSuccessMessage" style="display:none; margin:8px 0; padding:8px 12px; background:#e8f5e9; color:#1b5e20; border:1px solid #c8e6c9; border-radius:6px;">
+      Zapisano metodę płatności.
+    </div>
+    
+    <% if (user.paymentMethodConfirmed) { %>
+      <p class="payment-status green">✅ Aktualna metoda: <%= user.paymentMethodType %></p>
+    <% } else { %>
+      <p class="payment-status red">Brak metody płatności.</p>
+    <% } %>
+
+    <form id="paymentForm">
+      <div class="payment-option">
+        <input type="radio" id="card" name="paymentMethod" value="card" required />
+        <label for="card">💳 Karta płatnicza</label>
+      </div>
+      <div class="payment-option">
+        <input type="radio" id="blik" name="paymentMethod" value="blik" required />
+        <label for="blik">📲 BLIK</label>
+      </div>
+      <div class="payment-option">
+        <input type="radio" id="paypal" name="paymentMethod" value="paypal" required />
+        <label for="paypal">🅿️ PayPal</label>
+      </div>
+      <button type="submit" class="btn-save">Zapisz metodę płatności</button>
+    </form>
+  </div>
+
+  <!-- НИЗ: ЗАДОЛЖЕННЯ / ІСТОРІЯ -->
+  <div class="debt-summary" id="debts">
+        <% if (debts && debts.length > 0) { %>
+      <div class="debt-box">
+        <h3>📌 Zaległe płatności</h3>
+        <p><strong>Łącznie:</strong> <%= Number(totalDebt || 0).toFixed(2) %> zł</p>
+      </div>
+    <% } else { %>
+      <div class="debt-box">
+        <h3>Brak zaległości</h3>
+        <p>Nie masz żadnych aktywnych długów.</p>
+      </div>
+    <% } %>
+
+    <button id="toggleHistory" class="btn-show-details">📂 Pokaż zadłużeńia</button>
+
+    <div id="debtHistoryContent" style="display: none;">
+      <% if (allDebts && allDebts.length > 0) { %>
+        <ul id="debtHistoryList" class="debt-history-list">
+          <% allDebts.forEach((d, index) => { %>
+            <li class="debt-history-item"
+                data-index="<%= index %>"
+                data-paid="<%= !!d.isPaid %>"
+                data-created="<%= d.createdAt?.toISOString?.() %>">
+              <strong><%= d.lotId?.title || 'Brak danych' %></strong><br/>
+              <small>
+                📅 <%= d.createdAt.toLocaleDateString("pl-PL") %><br/>
+                💰 Kwota: <%= d.amount?.toFixed(2) || '—' %> zł<br/>
+                💳 
+                <% if (d.isPaid) { %>
+                  <span class="status-paid">Opłacony</span>
+                  <% if (d.paidAt) { %> – <%= d.paidAt.toLocaleDateString("pl-PL") %><% } %>
+               <% } else { %>
+  <span class="status-active">Aktywny</span>
+  <!-- Кнопка оплати конкретного боргу -->
+  <div style="margin-top:8px;">
+    <button
+      type="button"
+      class="btn-show-details btn-pay-debt"
+      data-debt-id="<%= d._id %>"
+      data-debt-amount="<%= Number(d.amount || 0).toFixed(2) %>"
+      data-debt-title="<%= d.lotId?.title || ('Dług ' + d._id) %>"
+    >
+      Zapłać dług
+    </button>
+  </div>
+<% } %>
+
+              </small>
+            </li>
+          <% }) %>
+        </ul>
+
+        <div class="history-pagination">
+          <button onclick="changeHistoryPage(-1)">←</button>
+          <span id="historyPageInfo"></span>
+          <button onclick="changeHistoryPage(1)">→</button>
+        </div>
+      <% } else { %>
+        <p class="no-history">Brak historii zadłużeń.</p>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- === MODAL: Pay Debt === -->
+<div id="payDebtModal" class="topup-overlay" hidden>
+  <div class="topup-card" role="dialog" aria-modal="true" aria-labelledby="payDebtTitle">
+    <div class="topup-header">
+      <h3 id="payDebtTitle">Spłać zadłużenie</h3>
+      <button type="button" class="topup-close" aria-label="Zamknij">×</button>
+    </div>
+
+    <form id="payDebtForm" method="POST" action="/payments/debts/pay">
+      <input type="hidden" name="debtId" id="payDebtId">
+      <div class="topup-body">
+        <p style="margin:0 0 8px;">
+          <strong id="payDebtLotTitle">—</strong>
+        </p>
+        <p style="margin:0 0 12px;">
+          Kwota do zapłaty: <strong><span id="payDebtAmount">0.00</span> zł</strong>
+        </p>
+
+        <fieldset style="border:0; padding:0; margin:0 0 10px;">
+          <legend style="font-weight:700; color:#003366; margin-bottom:6px;">Wybierz sposób płatności:</legend>
+
+          <label class="payment-option" style="display:flex;align-items:center;">
+            <input type="radio" name="method" value="balance" id="payByBalance">
+            <span>💼 Z salda konta (saldo: <%= Number(balance || 0).toFixed(2) %> zł)</span>
+          </label>
+
+          <label class="payment-option" style="display:flex;align-items:center;">
+            <input type="radio" name="method" value="p24">
+            <span>🏦 Przelewy24</span>
+          </label>
+
+          <label class="payment-option" style="display:flex;align-items:center;">
+            <input type="radio" name="method" value="blik_card">
+            <span>📲 BLIK / 💳 Karta</span>
+          </label>
+        </fieldset>
+
+        <p class="topup-note">
+          Jeśli wybierzesz <strong>saldo</strong>, kwota zostanie odjęta z Twojego konta.  
+          Przy płatności <strong>zewnętrznej</strong> saldo nie zmienia się.
+        </p>
+      </div>
+
+      <div class="topup-actions">
+        <button type="button" class="btn-cancel">Anuluj</button>
+        <button type="submit" class="btn-continue">Zapłać</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+</div>
+
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const list = document.getElementById('debtHistoryList');
+    if (!list) return;
+
+    const items = Array.from(list.querySelectorAll('.debt-history-item'));
+
+    // Сортуємо: спочатку isPaid=false, всередині — createdAt новіші вище
+    items.sort((a, b) => {
+      const paidA = a.dataset.paid === 'true';
+      const paidB = b.dataset.paid === 'true';
+      if (paidA !== paidB) return paidA - paidB;     // false(0) першими
+      const ca = new Date(a.dataset.created || 0);
+      const cb = new Date(b.dataset.created || 0);
+      return cb - ca; // новіші вище
+    });
+
+    items.forEach(li => list.appendChild(li)); // reflow у відсортованому порядку
+
+    // якщо історія відкривається — показати 1-шу сторінку з новим порядком
+    if (typeof showHistoryPage === 'function') {
+      historyPage = 0;
+      showHistoryPage(historyPage);
+    }
+  });
+</script>
+<style>
+  /* === Історія балансу === */
+.balance-history-list {
+  list-style: none; padding-left: 0; margin: 12px 0 0;
+}
+.balance-history-item {
+  background: #fff; border: 1px solid #ddd; border-radius: 6px;
+  padding: 10px 12px; margin-bottom: 8px; display: none;
+  color: #333 !important;
+}
+.bh-row {
+  display: flex; gap: 10px; justify-content: space-between; align-items: baseline;
+}
+.bh-date { font-size: 12px; color: #666; }
+.bh-type { font-weight: 700; }
+.bh-amount.plus { color: #198754; font-weight: 700; }
+.bh-amount.minus { color: #c1121f; font-weight: 700; }
+.bh-meta { margin-top: 6px; font-size: 13px; color: #333; }
+.bh-note { margin-top: 4px; font-style: italic; color: #555; }
+.bh-debt .status-paid { color: green; font-weight: 700; }
+
+  .balance--low { color: #c1121f; }  /* червоний */
+  .balance--ok  { color: #198754; }  /* зелений */
+  
+  .debt-box {
+    background-color: #fff5f5;
+    border: 1px solid #f0bcbc;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+
+  .btn-show-details {
+    background-color: #F57600;
+    border: none;
+    color: white;
+    padding: 8px 14px;
+    font-weight: bold;
+    margin-top: 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: 0.3s ease;
+  }
+
+  .btn-show-details123 {
+    background-color: #18009f;
+    border: none;
+    color: white;
+    padding: 8px 14px;
+    font-weight: bold;
+    margin-top: 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: 0.3s ease;
+  }
+  .btn-show-details2233 {
+    background-color: #f8f8f8;
+    border: 1px solid #060505;
+    color: rgb(0, 0, 0);
+    padding: 8px 14px;
+    font-weight: bold;
+    margin-top: 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: 0.3s ease;
+  }
+
+
+
+  .btn-show-details:hover {
+    background-color: #e56700;
+  }
+
+  .debt-history-wrapper {
+    margin-top: 20px;
+  }
+
+  .debt-history-list {
+    list-style: none;
+    padding-left: 0;
+    margin-top: 15px;
+  }
+
+  .debt-history-item {
+    background: #fff;
+    border: 1px solid #ddd;
+    padding: 12px 15px;
+    border-radius: 6px;
+    margin-bottom: 10px;
+    font-size: 14px;
+    display: none;
+  }
+
+  .status-paid {
+    color: green;
+    font-weight: bold;
+  }
+
+  .status-active {
+    color: red;
+    font-weight: bold;
+  }
+
+  .history-pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 15px;
+    margin-top: 10px;
+  }
+
+  .history-pagination button {
+    padding: 6px 12px;
+    background: #eee;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+
+  #historyPageInfo {
+    font-size: 14px;
+    color: #333;
+  }
+  .debt-history-item {
+  color: #333 !important;
+}
+
+.debt-hint{
+  background:#fff3cd; /* żółte info */
+  border:1px solid #ffe69c;
+  color:#664d03;
+  padding:12px 14px;
+  border-radius:8px;
+  margin:14px 0 6px;
+}
+.debt-hint__title{ font-weight:800; margin-bottom:6px; }
+.debt-hint__text{ margin:0 0 6px; }
+.debt-hint__steps{ margin:6px 0 10px 18px; }
+/* === High-contrast для MODAL: Pay Debt === */
+#payDebtModal .topup-card{ background:#fff; }
+
+#payDebtModal .topup-header h3,
+#payDebtModal .topup-body,
+#payDebtModal .topup-body p,
+#payDebtModal .topup-body strong,
+#payDebtModal #payDebtAmount,
+#payDebtModal #payDebtLotTitle,
+#payDebtModal legend,
+#payDebtModal label span {
+  color:#1f2328 !important;   /* темний текст, перекриває світлі теми */
+  text-shadow:none !important;
+}
+
+/* Опції вибору способу */
+#payDebtModal .payment-option{
+  background:#f4f4f4;
+  border:2px solid #ccc;
+  border-radius:8px;
+}
+#payDebtModal .payment-option:hover{
+  background:#e9e9e9;
+  border-color:#f57600;
+}
+#payDebtModal .payment-option input[type="radio"]{
+  accent-color:#f57600;       /* помаранчевий радіо-індикатор */
+}
+
+/* Кнопки і хрестик залишаємо контрастними */
+#payDebtModal .btn-continue{ background:#F57600; color:#fff !important; }
+#payDebtModal .btn-cancel{ background:#f4f4f4; color:#111 !important; }
+#payDebtModal .topup-close{ color:#333 !important; }
+
+</style>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    // Кнопка зі смужки-підказки
+    document.getElementById('goToDebtsBtn')?.addEventListener('click', () => {
+      const toggleBtn = document.getElementById('toggleHistory');
+      const content   = document.getElementById('debtHistoryContent');
+      // Відкриваємо список, якщо ще закритий
+      if (toggleBtn && content && content.style.display !== 'block') toggleBtn.click();
+      // Скролимо до секції боргів
+      document.getElementById('debts')?.scrollIntoView({behavior:'smooth', block:'start'});
+    });
+  
+    // Якщо прийшли з якорем #debts — одразу відкриваємо список і скролимо
+    if (location.hash === '#debts') {
+      const toggleBtn = document.getElementById('toggleHistory');
+      const content   = document.getElementById('debtHistoryContent');
+      if (toggleBtn && content && content.style.display !== 'block') toggleBtn.click();
+      // Невеличка затримка, щоб пагінація встигла намалюватись
+      setTimeout(() => document.getElementById('debts')?.scrollIntoView({behavior:'smooth', block:'start'}), 50);
+    }
+  
+    // Якщо щойно оплачували борг (?debtPaid=1) — теж автопоказ історії
+    if (new URLSearchParams(location.search).get('debtPaid') === '1') {
+      const toggleBtn = document.getElementById('toggleHistory');
+      const content   = document.getElementById('debtHistoryContent');
+      if (toggleBtn && content && content.style.display !== 'block') toggleBtn.click();
+    }
+  });
+  </script>
+<script>
+  // Активна заборгованість
+  document.addEventListener("DOMContentLoaded", () => {
+    const toggleDetailsBtn = document.getElementById("toggleDetails");
+    const debtDetails = document.getElementById("debtDetails");
+
+    if (toggleDetailsBtn) {
+      toggleDetailsBtn.addEventListener("click", () => {
+        const isVisible = debtDetails.style.display === "block";
+        debtDetails.style.display = isVisible ? "none" : "block";
+        toggleDetailsBtn.textContent = isVisible ? "Pokaż szczegóły" : "Ukryj szczegóły";
+      });
+    }
+
+    // ініціалізація історії
+    const toggleHistory = document.getElementById("toggleHistory");
+    const debtHistoryContent = document.getElementById("debtHistoryContent");
+
+    if (toggleHistory) {
+      toggleHistory.addEventListener("click", () => {
+        const visible = debtHistoryContent.style.display === "block";
+        debtHistoryContent.style.display = visible ? "none" : "block";
+        toggleHistory.textContent = visible ? "📂 Pokaż historię zadłużeń" : "📂 Ukryj historię zadłużeń";
+        if (!visible) {
+          historyPage = 0;
+          showHistoryPage(historyPage);
+        }
+      });
+    }
+  });
+
+  // Історія боргів (пагінація по 4)
+  let historyPage = 0;
+  const historyPerPage = 4;
+
+  function showHistoryPage(page) {
+    const items = document.querySelectorAll(".debt-history-item");
+    const totalPages = Math.ceil(items.length / historyPerPage);
+
+    items.forEach((el, i) => {
+      el.style.display = (i >= page * historyPerPage && i < (page + 1) * historyPerPage) ? "block" : "none";
+    });
+
+    document.getElementById("historyPageInfo").innerText = `Strona ${page + 1} z ${totalPages}`;
+  }
+
+  function changeHistoryPage(direction) {
+    const items = document.querySelectorAll(".debt-history-item");
+    const totalPages = Math.ceil(items.length / historyPerPage);
+
+    historyPage += direction;
+    if (historyPage < 0) historyPage = 0;
+    if (historyPage >= totalPages) historyPage = totalPages - 1;
+
+    showHistoryPage(historyPage);
+  }
+</script>
+
+
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const paymentForm = document.getElementById("paymentForm");
+    const successMessage = document.getElementById("paymentSuccessMessage");
+    const toggleDetailsBtn = document.getElementById("toggleDetails");
+    const debtDetails = document.getElementById("debtDetails");
+  
+    if (paymentForm) {
+      paymentForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const formData = new FormData(paymentForm);
+        const paymentMethod = formData.get("paymentMethod");
+  
+        try {
+          const res = await fetch("/payments/add", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            body: `paymentMethod=${encodeURIComponent(paymentMethod)}`
+          });
+  
+          if (res.ok) {
+            successMessage.style.display = "block";
+          } else {
+            alert("Błąd serwera przy zapisie metody płatności.");
+          }
+        } catch (err) {
+          console.error(err);
+          alert("Błąd sieci.");
+        }
+      });
+    }
+  
+    if (toggleDetailsBtn) {
+      toggleDetailsBtn.addEventListener("click", () => {
+        if (debtDetails.style.display === "none") {
+          debtDetails.style.display = "block";
+          toggleDetailsBtn.textContent = "Ukryj szczegóły";
+        } else {
+          debtDetails.style.display = "none";
+          toggleDetailsBtn.textContent = "Pokaż szczegóły";
+        }
+      });
+    }
+  });
+  </script>
+
+<script>
+  (function(){
+    const overlay = document.getElementById('topupInfoModal');
+    if (!overlay) return;
+  
+    const btnClose = overlay.querySelector('.topup-close');
+    const btnCancel = overlay.querySelector('.btn-cancel');
+    const btnOK = overlay.querySelector('.btn-continue');
+  
+    let pendingForm = null; // форма, яку надішлемо після підтвердження
+  
+    function openModal() {
+      overlay.hidden = false;
+      // блокуємо скрол сторінки
+      document.documentElement.style.overflow = 'hidden';
+      // фокус для доступності
+      setTimeout(() => btnOK?.focus(), 0);
+    }
+    function closeModal() {
+      overlay.hidden = true;
+      document.documentElement.style.overflow = '';
+      pendingForm = null;
+    }
+  
+    // Закриття по кліку на фон / хрестик / ESC
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
+    btnClose?.addEventListener('click', closeModal);
+    btnCancel?.addEventListener('click', closeModal);
+    document.addEventListener('keydown', (e) => {
+      if (!overlay.hidden && e.key === 'Escape') closeModal();
+    });
+  
+    // Підтвердження — відправляємо форму, яку користувач натиснув
+    btnOK?.addEventListener('click', () => {
+      if (pendingForm) {
+        // ставимо «мітку», щоб вдруге не показувати модалку при цьому сабміті
+        pendingForm.dataset.confirmed = '1';
+        pendingForm.submit();
+        closeModal();
+      }
+    });
+  
+    // Перехоплюємо обидві форми doładowania salda
+    document.querySelectorAll('form[action="/payments/topup"]').forEach((form) => {
+      form.addEventListener('submit', (e) => {
+        // якщо ще нема підтвердження – показуємо модалку
+        if (!form.dataset.confirmed) {
+          e.preventDefault();
+          pendingForm = form;
+          openModal();
+        }
+      });
+    });
+  })();
+  </script>
+
+
+  <style>
+    /* === MINI OKNO przed doładowaniem === */
+.topup-overlay[hidden] { display: none !important; }
+.topup-overlay {
+  position: fixed; inset: 0; z-index: 100000;
+  background: rgba(0,0,0,.45);
+  display: grid; place-items: center;
+}
+
+.topup-card {
+  width: min(640px, 94vw); max-height: 90vh;
+  background: #fff; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.25);
+  display: flex; flex-direction: column; overflow: hidden;
+  font-family: inherit;
+}
+
+.topup-header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding: 12px 16px; border-bottom: 1px solid #eee;
+}
+.topup-header h3 { margin: 0; color: #003366; font-size: 18px; }
+.topup-close {
+  appearance: none; background: none; border: 0;
+  font-size: 22px; line-height: 1; cursor: pointer;
+}
+
+.topup-body { padding: 14px 16px; overflow: auto; }
+.topup-points { margin: 0 0 10px 18px; }
+.topup-points li { margin: 6px 0; color: #222; }
+.topup-note { font-size: 13px; color: #555; margin: 8px 0 0; }
+
+.topup-actions {
+  position: sticky; bottom: 0;
+  display:flex; gap: 10px; justify-content:flex-end;
+  padding: 12px 16px; border-top: 1px solid #eee; background: #fff;
+}
+.topup-actions .btn-cancel,
+.topup-actions .btn-continue {
+  appearance: none; border: 1px solid transparent; border-radius: 8px;
+  padding: 10px 14px; cursor: pointer; font: inherit; font-weight: 700;
+}
+.topup-actions .btn-cancel { background: #f4f4f4; color: #111; }
+.topup-actions .btn-continue { background: #F57600; color: #fff; }
+
+@media (max-width: 768px){
+  .topup-actions{ justify-content: center; flex-wrap: wrap; }
+}
+
+.payment-container {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center; /* Центрує все */
+  align-items: flex-start;
+  gap: 30px;
+  padding: 50px 15px;
+  box-sizing: border-box;
+}
+
+/* Форма оплати */
+.payment-wrapper {
+  flex: 1 1 320px;
+  max-width: 420px;
+  width: 100%;
+  background: white;
+  padding: 30px;
+  border-radius: 12px;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.05);
+  box-sizing: border-box;
+}
+
+/* Борги */
+.debt-summary {
+  flex: 1 1 480px;
+  max-width: 680px;
+  width: 100%;
+}
+
+/* 📱 Адаптація */
+@media (max-width: 768px) {
+  .payment-container {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .payment-wrapper,
+  .debt-summary {
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .payment-wrapper {
+    order: -1; /* форма йде зверху */
+  }
+}
+
+
+    .debt-box p {
+  color: #333333; /* або #990000 якщо хочеш червоний */
+  font-size: 16px;
+  font-weight: bold;
+  margin-top: 15px;
+}    
+    .debt-box {
+      background-color: #fff5f5;
+      border: 1px solid #f0bcbc;
+      border-radius: 8px;
+      padding: 20px;
+    }
+    
+    .debt-box h3 {
+      margin-bottom: 10px;
+      color: #990000;
+    }
+    
+    .debt-box ul {
+      margin-top: 15px;
+      padding-left: 15px;
+      list-style: disc;
+      font-size: 15px;
+      color: #444;
+    }
+    
+    .btn-show-details {
+      background-color: #F57600;
+      border: none;
+      color: white;
+      padding: 8px 14px;
+      font-weight: bold;
+      margin-top: 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: 0.3s ease;
+    }
+    
+    .btn-show-details:hover {
+      background-color: #e56700;
+    }
+    </style>
+
+  <style>
+.payment-debt-section {
+  background-color: #fff5f5;
+  border: 1px solid #f0bcbc;
+  padding: 15px 20px;
+  border-radius: 6px;
+  margin: 20px auto;
+  max-width: 600px;
+}
+.payment-debt-section ul {
+  list-style: none;
+  padding-left: 0;
+}
+.payment-debt-section li {
+  margin-bottom: 10px;
+}
+
+
+
+.payment-wrapper h2 {
+  color: #003366;
+  text-align: center;
+  margin-bottom: 25px;
+}
+
+.payment-option {
+  display: flex;
+  align-items: center;
+  background-color: #f4f4f4;
+  border: 2px solid #ccc;
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 15px;
+  cursor: pointer;
+  transition: 0.3s ease;
+}
+
+.payment-option:hover {
+  background-color: #e9e9e9;
+  border-color: #f57600;
+}
+
+.payment-option input[type="radio"] {
+  margin-right: 12px;
+  width: 20px;
+  height: 20px;
+}
+
+.payment-option label {
+  font-size: 16px;
+  color: #003366;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.btn-save {
+  width: 100%;
+  background-color: #F57600;
+  color: white;
+  padding: 12px 18px;
+  font-size: 16px;
+  border: none;
+  border-radius: 8px;
+  font-weight: bold;
+  margin-top: 20px;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.btn-save:hover {
+  background-color: #e56700;
+}
+
+.payment-status {
+  text-align: center;
+  font-weight: bold;
+  margin-bottom: 20px;
+}
+
+.payment-status.green {
+  color: green;
+}
+
+.payment-status.red {
+  color: red;
+}
+
+@media (max-width: 480px) {
+  .payment-wrapper {
+    padding: 20px;
+  }
+
+  .payment-option label {
+    font-size: 15px;
+  }
+}
+  </style>
+
+<script>
+  // === Показ/приховати історію балансу ===
+  document.addEventListener('DOMContentLoaded', () => {
+    const toggleBalanceBtn = document.getElementById('toggleBalanceHistory');
+    const balanceHistoryContent = document.getElementById('balanceHistoryContent');
+
+    if (toggleBalanceBtn) {
+      toggleBalanceBtn.addEventListener('click', () => {
+        const visible = balanceHistoryContent.style.display === 'block';
+        balanceHistoryContent.style.display = visible ? 'none' : 'block';
+        toggleBalanceBtn.textContent = visible ? '📜 Pokaż historię salda' : '📜 Ukryj historię salda';
+
+        if (!visible) {
+          balanceHistoryPage = 0;
+          showBalancePage(balanceHistoryPage);
+        }
+      });
+    }
+  });
+
+  // === Пагінація історії балансу (по 6 записів) ===
+  let balanceHistoryPage = 0;
+  const balancePerPage = 6;
+
+  function showBalancePage(page) {
+    const items = document.querySelectorAll('.balance-history-item');
+    const totalPages = Math.max(1, Math.ceil(items.length / balancePerPage));
+
+    items.forEach((el, i) => {
+      el.style.display = (i >= page * balancePerPage && i < (page + 1) * balancePerPage) ? 'block' : 'none';
+    });
+
+    const info = document.getElementById('balanceHistoryPageInfo');
+    if (info) info.textContent = `Strona ${page + 1} z ${totalPages}`;
+  }
+
+  function changeBalancePage(direction) {
+    const items = document.querySelectorAll('.balance-history-item');
+    const totalPages = Math.max(1, Math.ceil(items.length / balancePerPage));
+    balanceHistoryPage += direction;
+    if (balanceHistoryPage < 0) balanceHistoryPage = 0;
+    if (balanceHistoryPage >= totalPages) balanceHistoryPage = totalPages - 1;
+    showBalancePage(balanceHistoryPage);
+  }
+</script> 
+
+
+<script id="page-data" type="application/json">
+  <%- JSON.stringify({ balance: Number(balance || 0).toFixed(2) }) %>
+</script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const modal = document.getElementById('payDebtModal');
+    if (!modal) return;
+  
+    const form         = document.getElementById('payDebtForm');
+    const closeBtn     = modal.querySelector('.topup-close');
+    const cancelBtn    = modal.querySelector('.btn-cancel');
+    const amountEl     = document.getElementById('payDebtAmount');
+    const titleEl      = document.getElementById('payDebtLotTitle');
+    const idInput      = document.getElementById('payDebtId');
+    const payByBalance = document.getElementById('payByBalance');
+    const payP24       = form?.querySelector('input[name="method"][value="p24"]');
+    const payBlik      = form?.querySelector('input[name="method"][value="blik_card"]');
+  
+    // Безпечно читаємо дані зі <script type="application/json" id="page-data">
+    let userBalance = 0;
+    try {
+      const pageDataEl = document.getElementById('page-data');
+      const pageData = pageDataEl ? JSON.parse(pageDataEl.textContent) : {};
+      userBalance = Number(pageData.balance || 0);
+    } catch (_) {
+      userBalance = 0;
+    }
+  
+    function open() {
+      modal.hidden = false;
+      document.documentElement.style.overflow = 'hidden';
+    }
+    function close() {
+      modal.hidden = true;
+      document.documentElement.style.overflow = '';
+    }
+  
+    closeBtn?.addEventListener('click', close);
+    cancelBtn?.addEventListener('click', close);
+    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+    document.addEventListener('keydown', (e) => { if (!modal.hidden && e.key === 'Escape') close(); });
+  
+    // Клік по "Zapłać dług"
+    document.querySelectorAll('.btn-pay-debt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id    = btn.dataset.debtId;
+        const amt   = btn.dataset.debtAmount;
+        const ttl   = btn.dataset.debtTitle;
+        const amtNum = Number(amt || 0);
+  
+        idInput.value = id;
+        amountEl.textContent = amtNum.toFixed(2);
+        titleEl.textContent  = ttl || 'Dług';
+  
+        const enough = userBalance >= amtNum;
+  
+        // UX: якщо вистачає — обираємо "saldo", інакше — P24 і блокуємо "saldo"
+        if (payByBalance) {
+          payByBalance.checked  = !!enough;
+          payByBalance.disabled = !enough;
+          payByBalance.title    = enough ? '' : 'Za mało środków na saldzie, wybierz inną metodę.';
+        }
+        if (!enough) {
+          if (payP24)  payP24.checked = true;
+          // або, якщо хочеш пріоритет BLIK:
+          // if (payBlik) payBlik.checked = true;
+        }
+  
+        open();
+      });
+    });
+  });
+  </script>
+  
+
+<%- include('../partials/footer') %>

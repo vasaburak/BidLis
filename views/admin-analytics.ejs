@@ -1,0 +1,708 @@
+<%- include('./partials/header') %>
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Аналітика — Admin</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    /* ===== Палета з підтримкою light/dark ===== */
+    :root{
+      --bg: #f7f7f9; --card:#ffffff; --text:#0e1116; --muted:#616a79; --border:#e6e8ee; --grid:#e9ebf2;
+      --heading:#0b2a55; --accent:#F57600; --accent-ink:#0a0a0a;
+      --ok:#16a34a; --warn:#f59e0b; --err:#ef4444; --pri:#2563eb; --sec:#0ea5e9; --vio:#8b5cf6; --slate:#64748b;
+    }
+    @media (prefers-color-scheme: dark){
+      :root{
+        --bg:#0b0f19; --card:#101826; --text:#e6eaf2; --muted:#a5adbd; --border:#223048; --grid:#2a344a;
+        --heading:#9cc1ff; --accent:#F57600; --accent-ink:#0a0a0a;
+      }
+    }
+
+    /* ===== Базові стилі ===== */
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body {
+      font-family: system-ui,-apple-system,Segoe UI,Roboto,Arial,"Noto Sans","Helvetica Neue",sans-serif;
+      margin:0; background: var(--bg); color: var(--text);
+      -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+    }
+    .wrap { max-width: 1280px; margin: 24px auto; padding: 0 16px; }
+    h1 { margin: 12px 0 12px; color: var(--heading); letter-spacing:.2px; }
+
+    .period, .catmode { margin: 8px 0 16px; }
+    .btn {
+      display:inline-block; padding:8px 12px; border:1px solid var(--border);
+      border-radius:10px; background: var(--card); margin-right:8px; font-size:13px;
+      text-decoration:none; color: var(--text); line-height:1; transition:.15s ease;
+    }
+    .btn:hover{ transform: translateY(-1px); box-shadow:0 2px 6px rgba(0,0,0,.06); }
+    .btn.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight:600; }
+
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; }
+    .row { display:flex; flex-wrap:wrap; gap:12px; }
+    .row > .card { flex:1 1 360px; }
+
+    .card {
+      background: var(--card);
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding:16px;
+      box-shadow:0 1px 2px rgba(0,0,0,.05);
+    }
+    .kpi { font-size:28px; font-weight:750; color: var(--heading); }
+    .label { color: var(--muted); font-size:13px; margin-bottom:8px; text-transform:uppercase; letter-spacing:.4px; }
+    .muted { color: var(--muted); font-size:13px; }
+
+    table { width:100%; border-collapse:collapse; background:var(--card); border-radius:12px; overflow:hidden; }
+    th, td { padding:10px 12px; border-bottom:1px solid var(--border); text-align:left; }
+    th { background: color-mix(in oklab, var(--card) 85%, var(--grid)); font-weight:650; font-size:13px; color: var(--text); }
+    tr:hover td { background: color-mix(in oklab, var(--card) 92%, var(--grid)); }
+
+    .mt8{margin-top:8px} .mt16{margin-top:16px} .mt24{margin-top:24px}
+
+    /* ===== Розміри графіків (компактні) ===== */
+    :root { --spark-h: 140px; }
+    @media (max-width: 899px)  { :root { --spark-h: 120px; } }
+    @media (min-width: 1280px) { :root { --spark-h: 160px; } }
+
+    /* Контейнер графіка з тулбаром */
+    .chartbox{
+      position: relative; margin-top:8px; border-radius:10px; overflow:hidden;
+      background: var(--card); border:1px solid var(--border);
+    }
+    .chartbox canvas.spark{
+      display:block; width:100% !important; height:var(--spark-h) !important; max-height:var(--spark-h) !important;
+    }
+    .chart-toolbar{
+      position:absolute; top:6px; right:6px; display:flex; gap:6px; z-index:2;
+      background: color-mix(in oklab, var(--card) 76%, transparent);
+      border:1px solid var(--border); border-radius:8px; padding:4px 6px;
+      backdrop-filter:saturate(1.2) blur(4px);
+    }
+    .chart-btn{
+      border:0; background:transparent; cursor:pointer; padding:4px 6px; border-radius:6px;
+      line-height:1; font-size:12px; color: var(--text);
+    }
+    .chart-btn:hover{ background: color-mix(in oklab, var(--grid) 40%, transparent); }
+
+    /* ===== Модал повноекранного графіка ===== */
+    .chart-modal{
+      position: fixed; inset:0; display:none; z-index: 9999;
+      background: color-mix(in oklab, #000 60%, transparent);
+    }
+    .chart-modal[open]{ display:block; }
+    .chart-modal__inner{
+      position:absolute; inset: 32px; background: var(--card); border:1px solid var(--border);
+      border-radius:14px; padding:16px; display:flex; flex-direction:column;
+    }
+    .chart-modal__head{
+      display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px;
+    }
+    .chart-modal__title{ font-weight:700; color:var(--heading); }
+    .chart-modal__body{ flex:1 1 auto; min-height:0; }
+    .chart-modal__body canvas{ width:100% !important; height: calc(100% - 4px) !important; }
+
+    /* Фіксуємо висоту ще ДО обгортання в .chartbox */
+    canvas.spark{
+      display:block;
+      width:100% !important;
+      height:var(--spark-h) !important;
+      max-height:var(--spark-h) !important;
+    }
+  </style>
+</head>
+
+<div class="wrap">
+  <h1>Адмін — Аналітика</h1>
+  <div class="muted">Згенеровано: <%= new Date(stats.generatedAt).toLocaleString() %></div>
+
+  <div class="period">
+    <% const cur=(stats.period && (stats.period.label||'30d')).toLowerCase();
+       const _q=(p)=>`?preset=${p}&cat=${(stats.period.catMode||'gmv')}`; %>
+    <a class="btn <%= cur==='today'?'active':'' %>" href="<%= _q('today') %>">Сьогодні</a>
+    <a class="btn <%= cur==='7d'?'active':'' %>" href="<%= _q('7d') %>">7 днів</a>
+    <a class="btn <%= cur==='30d'?'active':'' %>" href="<%= _q('30d') %>">30 днів</a>
+    <a class="btn <%= cur==='6m'?'active':'' %>" href="<%= _q('6m') %>">6 міс</a>
+    <a class="btn <%= cur==='1y'?'active':'' %>" href="<%= _q('1y') %>">1 рік</a>
+    <a class="btn <%= cur==='2y'?'active':'' %>" href="<%= _q('2y') %>">2 роки</a>
+    <a class="btn <%= cur==='3y'?'active':'' %>" href="<%= _q('3y') %>">3 роки</a>
+    <a class="btn <%= cur==='5y'?'active':'' %>" href="<%= _q('5y') %>">5 років</a>
+    <a class="btn <%= cur==='10y'?'active':'' %>" href="<%= _q('10y') %>">10 років</a>
+    <a class="btn <%= cur==='all'?'active':'' %>" href="<%= _q('all') %>">Весь час</a>
+  </div>
+
+  <!-- УЧАСНИКИ -->
+  <div class="grid mt16">
+    <div class="card">
+      <div class="label">Учасники — всього</div>
+      <div class="kpi"><%= stats.participants.total %></div>
+      <div class="muted">Нових за період: <%= stats.participants.newInPeriod %> • Верифіковані: <%= stats.participants.verified %></div>
+    </div>
+    <div class="card">
+      <div class="label">Ніколи не ставили</div>
+      <div class="kpi"><%= stats.participants.neverBidded.count %></div>
+      <div class="muted"><%= stats.participants.neverBidded.pct %>% від усіх</div>
+    </div>
+    <div class="card">
+      <div class="label">Ставили у період</div>
+      <div class="kpi"><%= stats.participants.biddersInPeriod.count %></div>
+      <div class="muted"><%= stats.participants.biddersInPeriod.pct %>% від усіх</div>
+    </div>
+    <div class="card">
+      <div class="label">Активні ставники</div>
+      <div class="kpi"><%= stats.participants.activeBidders.d7 %></div>
+      <div class="muted">1д: <%= stats.participants.activeBidders.d1 %> • 7д: <%= stats.participants.activeBidders.d7 %></div>
+    </div>
+
+    <!-- Міні-графік реєстрацій -->
+    <div class="card">
+      <div class="label">Реєстрації (динаміка)</div>
+      <canvas id="chartUsers" class="spark" data-chart="users"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="label">Борги по учасниках</div>
+      <table>
+        <tr><th>Мають борг (зараз)</th><td><%= stats.participants.debtsUsers.unpaid.count %> (<%= stats.participants.debtsUsers.unpaid.pct %>%)</td></tr>
+        <tr><th>Колись мали (і сплатили)</th><td><%= stats.participants.debtsUsers.everPaid.count %> (<%= stats.participants.debtsUsers.everPaid.pct %>%)</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ЛОТИ -->
+  <div class="grid mt24">
+    <div class="card">
+      <div class="label">Активні лоти (зараз)</div>
+      <div class="kpi"><%= stats.lots.activeNow %></div>
+      <div class="muted">Визначення: isPublished & start ≤ now & end &gt; now</div>
+    </div>
+    <div class="card">
+      <div class="label">Активні ставки (ведучі)</div>
+      <div class="kpi"><%= stats.lots.activeBidsLeading %></div>
+      <div class="muted">По 1 на активний лот зі ставками</div>
+    </div>
+    <div class="card">
+      <div class="label">Опубліковано</div>
+      <div class="kpi"><%= stats.lots.publishedInPeriod %> <span class="muted">за період</span></div>
+      <div class="muted">Всього опубліковано: <b><%= stats.lots.publishedTotalAllTime %></b></div>
+    </div>
+    <div class="card">
+      <div class="label">Невиграно (0 ставок)</div>
+      <div class="kpi"><%= stats.lots.endedZeroBids %></div>
+      <div class="muted">Зі ставками (завершені): <%= stats.lots.endedWithBids %></div>
+    </div>
+    <div class="card">
+      <div class="label">Продано (за весь час)</div>
+      <div class="kpi"><%= stats.lots.soldAllTime %></div>
+    </div>
+  </div>
+
+  <!-- ІНВОЙСИ / ФІНАНСИ -->
+  <div class="row mt24">
+    <div class="card">
+      <div class="label">Інвойси (створений = оплачений)</div>
+      <table>
+        <tr><th>Кількість</th><td><%= stats.invoices.count %></td></tr>
+        <tr><th>Дохід (усього)</th><td>zł <%= (stats.invoices.revenue || 0).toFixed(2) %></td></tr>
+        <tr><th>Середній чек</th><td>zł <%= (stats.invoices.avgOrderValue || 0).toFixed(2) %></td></tr>
+        <tr><th>Сума доставки</th><td>zł <%= (stats.invoices.deliveryRevenue || 0).toFixed(2) %></td></tr>
+        <tr><th>Середня доставка</th><td>zł <%= (stats.invoices.avgDeliveryFee || 0).toFixed(2) %></td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="label">Фінанси (нетто після витрат)</div>
+      <table>
+        <tr><th>Product revenue (без доставки)</th><td>zł <%= (stats.finance.productRevenue || 0).toFixed(2) %></td></tr>
+        <tr><th>Комісія платформи</th><td>zł <%= (stats.finance.commission || 0).toFixed(2) %></td></tr>
+        <tr><th>Сервісні збори</th><td>zł <%= (stats.finance.serviceFees || 0).toFixed(2) %></td></tr>
+        <tr><th>COGS</th><td>zł <%= (stats.finance.cogs || 0).toFixed(2) %></td></tr>
+        <tr><th>ПДВ (маржа)</th><td>zł <%= (stats.finance.vatOnMargin || 0).toFixed(2) %></td></tr>
+        <tr><th>Податок на прибуток</th><td>zł <%= (stats.finance.incomeTax || 0).toFixed(2) %></td></tr>
+        <tr><th><b>Net income</b></th><td><b>zł <%= (stats.finance.netIncome || 0).toFixed(2) %></b></td></tr>
+      </table>
+      <canvas id="chartRevenue" class="spark" data-chart="revenue"></canvas>
+      <div class="muted mt8">Схема ПДВ: <b><%= stats.finance.cfg.VAT_SCHEME %></b> • Ставки із .env</div>
+    </div>
+
+    <div class="card">
+      <div class="label">Борги</div>
+      <table>
+        <tr><th>Сплачено (шт.)</th><td><%= stats.debts.paid.count %></td></tr>
+        <tr><th>Сплачено (сума)</th><td>zł <%= (stats.debts.paid.amount || 0).toFixed(2) %></td></tr>
+        <tr><th>Не сплачено (шт.)</th><td><%= stats.debts.unpaid.count %></td></tr>
+        <tr><th>Не сплачено (сума)</th><td>zł <%= (stats.debts.unpaid.amount || 0).toFixed(2) %></td></tr>
+      </table>
+      <canvas id="chartDebts" class="spark" data-chart="debts"></canvas>
+      <div class="muted mt16">Можна стягнути: <b>zł <%= (stats.receivablesTotal || 0).toFixed(2) %></b></div>
+    </div>
+  </div>
+
+  <!-- ОФОРМЛЕННЯ / ВИКУП + ТОП КОРИСТУВАЧІ -->
+  <div class="row mt24">
+    <div class="card">
+      <div class="label">Оформлення / Викуп (загальне)</div>
+      <table>
+        <tr><th>Виграні без оформлення</th><td><%= stats.overdue.wonNotInvoiced %></td></tr>
+        <tr><th>Виграні без оформлення (&gt;7д)</th><td><%= stats.overdue.wonNotInvoicedOver7d %></td></tr>
+        <tr><th>Викуп, %</th><td><%= stats.conversion.redemptionRatePct %>%</td></tr>
+        <tr><th>Середній час до оплати</th><td><%= stats.conversion.avgPayHours %> год</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="label">Топ користувачів за «викупом» (TOP 10)</div>
+      <table>
+        <thead><tr><th>Користувач</th><th>Виграно</th><th>Оформлено</th><th>Не оформл.</th><th>% викупу</th></tr></thead>
+        <tbody>
+        <% stats.redemptionByUser.slice(0,10).forEach(u => { %>
+          <tr>
+            <td><%= u.user %></td>
+            <td><%= u.won %></td>
+            <td><%= u.invoiced %></td>
+            <td><%= u.notInvoiced %></td>
+            <td><%= u.redemptionPct %>%</td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- КАТЕГОРІЇ -->
+  <div class="catmode mt24">
+    <% const m=(stats.period.catMode||'gmv'); const link=(mode)=>`?preset=${(stats.period.label||'30d')}&cat=${mode}`; %>
+    <a class="btn <%= m==='gmv'?'active':'' %>" href="<%= link('gmv') %>">Загальна (GMV)</a>
+    <a class="btn <%= m==='net'?'active':'' %>" href="<%= link('net') %>">Чиста (інвойси)</a>
+  </div>
+
+  <% if ((stats.period.catMode||'gmv')==='gmv') { %>
+    <div class="card">
+      <div class="label">Категорії — Загальна (грязний оборот, за весь час)</div>
+      <table>
+        <thead><tr><th>Категорія</th><th>Лотів</th><th>Продано</th><th>Ставок</th><th>GMV</th></tr></thead>
+        <tbody>
+        <% stats.categoriesGMV.forEach(c => { %>
+          <tr>
+            <td><%= c.category %></td>
+            <td><%= c.lots %></td>
+            <td><%= c.sold %></td>
+            <td><%= c.bids %></td>
+            <td>zł <%= (c.gmv || 0).toFixed(2) %></td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } else { %>
+    <div class="card">
+      <div class="label">Категорії — Чиста (за обраний період, інвойси)</div>
+      <table>
+        <thead><tr><th>Категорія</th><th>Оформлені лоти</th><th>Інвойси</th><th>Доставка</th><th>Net</th></tr></thead>
+        <tbody>
+        <% stats.categoriesNET.forEach(c => { %>
+          <tr>
+            <td><%= c.category %></td>
+            <td><%= c.invoicedLots %></td>
+            <td>zł <%= (c.invoiceRevenue || 0).toFixed(2) %></td>
+            <td>zł <%= (c.deliveryRevenue || 0).toFixed(2) %></td>
+            <td>zł <%= (c.netRevenue || 0).toFixed(2) %></td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+
+  <!-- ВІДГУКИ -->
+  <div class="card mt24">
+    <div class="label">Відгуки</div>
+    <table>
+      <tr><th>Всього</th><td><%= stats.reviews.total %></td></tr>
+      <tr><th>Схвалені</th><td><%= stats.reviews.approved.count %> (avg <%= (stats.reviews.approved.avgRating || 0).toFixed(2) %>)</td></tr>
+      <tr><th>Модерація</th><td><%= stats.reviews.pending.count %></td></tr>
+      <tr><th>Відхилені</th><td><%= stats.reviews.rejected.count %></td></tr>
+    </table>
+  </div>
+
+  <!-- ВІДВІДУВАЧІ -->
+  <div class="card mt24">
+    <div class="label">Відвідувачі (агрегати)</div>
+    <% if (stats.visitors.supported && stats.visitors.period) { %>
+      <table>
+        <tr><th>Сесій (усього)</th><td><%= stats.visitors.period.totalSessions %></td></tr>
+        <tr><th>Унік. користувачів</th><td><%= stats.visitors.period.uniqueRegisteredUsers %></td></tr>
+        <tr><th>Унік. гостей (IP)</th><td><%= stats.visitors.period.uniqueGuests %></td></tr>
+        <tr><th>Сторінок/сесію (середн.)</th><td><%= stats.visitors.period.avgPagesPerSession %></td></tr>
+        <tr><th>Входів через головну</th><td><%= stats.visitors.period.homeEntrances %></td></tr>
+        <tr><th>Bounce з головної</th><td><%= stats.visitors.period.homeBounces %></td></tr>
+        <tr><th>Середній час на головній</th><td><%= stats.visitors.period.avgHomeDwellSec %> сек</td></tr>
+        <tr><th>Дійшли далі за головну</th><td><%= stats.visitors.period.depthBeyondHomePct %>%</td></tr>
+        <tr><th>Конверсія в реєстрацію</th><td><%= stats.visitors.period.registrationConversionPct %> / 100 сесій</td></tr>
+      </table>
+      <canvas id="chartVisits" class="spark" data-chart="visits"></canvas>
+    <% } else { %>
+      <div class="muted">Відстеження відвідувань не ввімкнено. (Потрібні model Visit + middleware trackVisit з IP.)</div>
+    <% } %>
+  </div>
+</div>
+
+<!-- Дані для графіків (безпечна вставка JSON) -->
+<script id="series-data" type="application/json">
+<%- JSON
+  .stringify(stats.series || { labels:[], revenue:[], netIncome:[], users:[], debtsPaid:[], debtsUnpaid:[], visits:[] })
+  .replace(/</g,'\\u003c')
+  .replace(/-->/g,'\\u002d\\u002d\\u003e')
+  .replace(/\u2028|\u2029/g,'')
+%>
+</script>
+
+<script>
+(function(){
+  const S = JSON.parse(document.getElementById('series-data').textContent || '{}');
+
+  /* ---------- Тема / палітра ---------- */
+  function themeVars(){
+    const rs = getComputedStyle(document.documentElement);
+    const pick = k => (rs.getPropertyValue(k)||'').trim();
+    return {
+      bg: pick('--bg')||'#fff', card: pick('--card')||'#fff', text: pick('--text')||'#333', grid: pick('--grid')||'#eee',
+      pri: pick('--pri')||'#2563eb', warn:pick('--warn')||'#f59e0b', ok:pick('--ok')||'#16a34a', err:pick('--err')||'#ef4444',
+      sec:pick('--sec')||'#0ea5e9', vio:pick('--vio')||'#8b5cf6', slate:pick('--slate')||'#64748b', accent:pick('--accent')||'#F57600'
+    };
+  }
+  const T = themeVars();
+  const PALETTE = [T.pri, T.accent, T.ok, T.vio, T.err, T.sec, T.slate];
+  const withAlpha = (hex, a=0.18) => {
+    const m = hex.replace('#',''); const r=parseInt(m.slice(0,2),16), g=parseInt(m.slice(2,4),16), b=parseInt(m.slice(4,6),16);
+    return `rgba(${r},${g},${b},${a})`;
+  };
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+  /* ---------- Утиліти даних ---------- */
+  function nonNullCount(arr){ return arr.filter(v => Number.isFinite(v)).length; }
+  function downsampleCommon(L, arrays, maxPts=120){
+    const n = L.length;
+    if (n <= maxPts) return { labels: L.slice(), series: arrays.map(a => a.slice()) };
+    const step = Math.ceil(n / maxPts);
+    const labels = [];
+    const outSeries = arrays.map(()=>[]);
+    for (let i=0;i<n;i+=step){
+      labels.push(L[i]);
+      arrays.forEach((a, idx)=>{ outSeries[idx].push(Number.isFinite(a[i]) ? a[i] : null); });
+    }
+    return { labels, series: outSeries };
+  }
+  // Парсер чисел із «zł 1 234,56» тощо
+  function toNumber(x){
+    if (typeof x === 'number' && Number.isFinite(x)) return x;
+    if (typeof x !== 'string') return null;
+    let s = x.replace(/\u00A0/g,' ').trim();
+    s = s.replace(/[^0-9,.\-\s]/g, '').replace(/\s+/g, '');
+    const lastDot = s.lastIndexOf('.'); const lastCom = s.lastIndexOf(',');
+    const sep = Math.max(lastDot, lastCom);
+    if (sep > -1){ const intPart = s.slice(0, sep).replace(/[.,]/g,''); const frac = s.slice(sep+1); s = intPart + '.' + frac; }
+    else s = s.replace(/[.,]/g,'');
+    const n = parseFloat(s); return Number.isFinite(n) ? n : null;
+  }
+  function prepSeries(labels, values){
+    const n = Math.min((labels||[]).length, (values||[]).length);
+    const L = (labels||[]).slice(0, n);
+    const V = (values||[]).slice(0, n).map(toNumber);
+    return { labels: L, values: V };
+  }
+  function downsampleAligned(L, V, maxPts=120){
+    const n = Math.min(L.length, V.length);
+    if (n <= maxPts) return { labels: L.slice(0,n), values: V.slice(0,n) };
+    const step = Math.ceil(n / maxPts), l=[], v=[];
+    for (let i=0;i<n;i+=step){ l.push(L[i]); v.push(V[i]); }
+    return { labels:l, values:v };
+  }
+  function mergeTwoSeries(l1,v1,l2,v2){
+    const set = new Set([...(l1||[]), ...(l2||[])]);
+    const labels = Array.from(set).sort();
+    const m1 = new Map((l1||[]).map((k,i)=>[k, toNumber((v1||[])[i])]));
+    const m2 = new Map((l2||[]).map((k,i)=>[k, toNumber((v2||[])[i])]));
+    const a1 = labels.map(k => Number.isFinite(m1.get(k)) ? m1.get(k) : null);
+    const a2 = labels.map(k => Number.isFinite(m2.get(k)) ? m2.get(k) : null);
+    return { labels, a1, a2 };
+  }
+  function ema(arr, p=7){
+    const out = new Array(arr.length).fill(null);
+    const k = 2/(p+1); let prev = null;
+    for (let i=0;i<arr.length;i++){
+      const v = Number.isFinite(arr[i]) ? arr[i] : null;
+      if (v==null) { out[i]=prev; continue; }
+      prev = prev==null ? v : (v - prev)*k + prev; out[i]=prev;
+    }
+    return out;
+  }
+  function yAxisCompact(arrays){
+    const vals = arrays.flat().filter(v => Number.isFinite(v));
+    let min = Math.min(...vals), max = Math.max(...vals);
+    if (!Number.isFinite(min) || !Number.isFinite(max)) { min = 0; max = 1; }
+    if (min === max) { if (max === 0) max = 1; else min = 0; }
+    const pad = Math.max(1, (max - min) * 0.08);
+    return {
+      ticks: { color:T.text, maxTicksLimit:4, font:{ size:10 } },
+      grid: { color:T.grid },
+      suggestedMin: min - pad,
+      suggestedMax: max + pad
+    };
+  }
+  const xy = (labels, values) => labels.map((x,i)=>({ x, y: Number.isFinite(values[i]) ? values[i] : null }));
+
+  /* ---------- Завантаження Chart.js ---------- */
+  async function loadScript(src){
+    return new Promise((res)=> {
+      const s = document.createElement('script'); s.src = src; s.async = true; s.defer = true;
+      s.onload = () => res(); s.onerror = () => { console.warn('Script load failed:', src); res(); };
+      document.head.appendChild(s);
+    });
+  }
+  async function ensureChart(){
+    if (!window.Chart) {
+      await loadScript('https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js');
+      if (window.Chart) {
+        Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+        Chart.defaults.color = T.text;
+      } else { console.warn('Chart.js not available — skip charts'); }
+    }
+    await loadScript('https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.umd.min.js');
+  }
+
+  /* ---------- Плагіни: фон + кросхейр ---------- */
+  const cardBg = { id:'cardBg', beforeDraw(chart){ const {ctx, chartArea} = chart; if (!chartArea) return;
+      ctx.save(); ctx.fillStyle = T.card; ctx.fillRect(chartArea.left, chartArea.top, chartArea.right - chartArea.left, chartArea.bottom - chartArea.top); ctx.restore(); } };
+  const crosshair = { id:'crosshair', afterDatasetsDraw(chart){ const {ctx, chartArea:area, tooltip} = chart; if (!tooltip?.getActiveElements?.().length) return;
+      const x = tooltip.caretX; if (x==null) return; ctx.save(); ctx.beginPath(); ctx.moveTo(x, area.top); ctx.lineTo(x, area.bottom);
+      ctx.lineWidth = 1; ctx.strokeStyle = withAlpha(T.text, .3); ctx.stroke(); ctx.restore(); } };
+
+  /* ---------- Базові опції (без parsing:false!) ---------- */
+  const baseOpts = {
+    responsive:true, maintainAspectRatio:false, animation:false, /* parsing:false, */ normalized:true, devicePixelRatio:DPR,
+    elements:{ point:{ radius:0 }, line:{ borderWidth:2, tension:.25 } },
+    interaction:{ mode:'index', intersect:false },
+    layout:{ padding:{ top:6, right:8, bottom:4, left:6 } },
+    plugins:{
+      legend:{ display:true, labels:{ color:T.text, boxWidth:10, boxHeight:10, font:{ size:11 } } },
+      tooltip:{ enabled:true, callbacks:{ label: (ctx)=> `${ctx.dataset.label}: ${Number(ctx.parsed.y).toLocaleString()}` }},
+      zoom:{ limits:{ x:{ min:'original', max:'original' } }, pan:{ enabled:true, mode:'x', modifierKey:'shift' }, zoom:{ wheel:{enabled:true}, pinch:{enabled:true}, mode:'x' } }
+    },
+    scales:{ x:{ type:'category', ticks:{ color:T.text, maxTicksLimit:6, font:{size:10} }, grid:{ color:T.grid } },
+             y:{ ticks:{ color:T.text, maxTicksLimit:4, font:{size:10} }, grid:{ color:T.grid } } }
+  };
+
+  /* ---------- Обгортка для тулбару ---------- */
+  function wrapWithToolbar(canvas){
+    if (canvas.parentElement?.classList.contains('chartbox')) return canvas.parentElement;
+    const box = document.createElement('div'); box.className='chartbox';
+    canvas.replaceWith(box); box.appendChild(canvas);
+    const tb = document.createElement('div'); tb.className='chart-toolbar';
+    tb.innerHTML = `
+      <button class="chart-btn" data-act="expand" title="Розширити">⤢</button>
+      <button class="chart-btn" data-act="reset" title="Скинути зум">⟲</button>
+      <button class="chart-btn" data-act="dl" title="Завантажити PNG">⬇</button>`;
+    box.appendChild(tb);
+    return box;
+  }
+
+  /* ---------- Реєстр графіків + makeChart (ОДНА версія) ---------- */
+  const CH = new Map(); // id -> { chart, cfg }
+  function makeChart(id, cfgFn){
+    const el = document.getElementById(id); if (!el || !window.Chart) return;
+    wrapWithToolbar(el);
+    const cfg = cfgFn(el);
+    const chart = new Chart(el.getContext('2d'), { ...cfg, plugins:[cardBg, crosshair, ...(cfg.plugins||[])] });
+    CH.set(id, { chart, cfg });
+    bindToolbar(el, id);
+    return chart;
+  }
+  function bindToolbar(canvas, id){
+    const box = canvas.parentElement;
+    box.querySelectorAll('.chart-btn').forEach(btn=>{
+      btn.onclick = ()=>{
+        const act = btn.dataset.act; const entry = CH.get(id); if (!entry) return;
+        if (act==='reset') entry.chart.resetZoom();
+        if (act==='dl') { const a=document.createElement('a'); a.href = entry.chart.toBase64Image('image/png', 1);
+          a.download = (getTitle(canvas).replace(/\s+/g,'_')||'chart') + '.png'; a.click(); }
+        if (act==='expand') openModal(id, getTitle(canvas));
+      };
+    });
+  }
+  function getTitle(canvas){ return canvas.closest('.card')?.querySelector('.label')?.textContent?.trim() || 'Графік'; }
+
+  /* ---------- Модал повноекранний ---------- */
+  let modal=null, modalCanvas=null, modalTitle=null, modalReset=null, modalDl=null, modalClose=null, modalChart=null;
+  function wireModalOnce(){
+    if (modal) return true;
+    modal = document.getElementById('chartModal'); if (!modal) return false;
+    modalCanvas = modal.querySelector('#chartModalCanvas');
+    modalTitle  = modal.querySelector('#chartModalTitle');
+    modalReset  = modal.querySelector('#chartModalReset');
+    modalDl     = modal.querySelector('#chartModalDownload');
+    modalClose  = modal.querySelector('#chartModalClose');
+    modalClose && (modalClose.onclick = closeModal);
+    modal.onclick = (e)=>{ if (e.target === modal) closeModal(); };
+    modalReset && (modalReset.onclick = ()=>{ modalChart?.resetZoom(); });
+    modalDl && (modalDl.onclick = ()=>{
+      if (!modalChart) return; const a=document.createElement('a');
+      a.href = modalChart.toBase64Image('image/png', 1);
+      a.download = (modalTitle?.textContent?.replace(/\s+/g,'_')||'chart') + '.png';
+      a.click();
+    });
+    return true;
+  }
+  function openModal(id, title){
+    if (!wireModalOnce()) { console.warn('Chart modal not in DOM yet — expand disabled'); return; }
+    const entry = CH.get(id); if (!entry || !window.Chart) return;
+    modal.setAttribute('open',''); modal.setAttribute('aria-hidden','false');
+    modalTitle && (modalTitle.textContent = title || 'Графік');
+    const cfg = JSON.parse(JSON.stringify(entry.cfg));
+    cfg.options = { ...(cfg.options||{}), devicePixelRatio: DPR };
+    modalChart && modalChart.destroy();
+    modalChart = new Chart(modalCanvas.getContext('2d'), { ...cfg, plugins:[cardBg, crosshair] });
+  }
+  function closeModal(){
+    if (!modal) return;
+    modal.removeAttribute('open'); modal.setAttribute('aria-hidden','true');
+    if (modalChart){ modalChart.destroy(); modalChart = null; }
+  }
+  window.addEventListener('keydown', (e)=>{
+    const isOpen = document.getElementById('chartModal')?.hasAttribute('open');
+    if (e.key==='Escape' && isOpen) closeModal();
+  });
+
+  /* ---------- Lazy-init через IntersectionObserver ---------- */
+  const pending = new Map();
+  function observe(el, initFn){ if (!el) return; pending.set(el.id, initFn); _observer.observe(el); }
+  const _observer = ('IntersectionObserver' in window)
+    ? new IntersectionObserver(async (entries)=>{
+        for (const e of entries){
+          if (!e.isIntersecting) continue;
+          const fn = pending.get(e.target.id); if (!fn) continue;
+          pending.delete(e.target.id); await ensureChart(); fn();
+        }
+      }, { rootMargin: '200px 0px' })
+    : { observe: async (el)=>{ const fn = pending.get(el.id); if (!fn) return; pending.delete(el.id); await ensureChart(); fn(); } };
+
+  /* ---------- Конструювання графіків ---------- */
+
+  // 1) Revenue vs Net + тренди
+  (function(){
+    const el = document.getElementById('chartRevenue'); if (!el) return;
+    observe(el, ()=>{
+      const labels = S.labels || [];
+      const a1 = prepSeries(labels, S.revenue || []);
+      const a2 = prepSeries(labels, S.netIncome || []);
+      const ds = downsampleCommon(a1.labels, [a1.values, a2.values], 220);
+      const v1 = ds.series[0], v2 = ds.series[1];
+      const trend1 = ema(v1, 7), trend2 = ema(v2, 7);
+      const showPts = (nonNullCount(v1) <= 2 && nonNullCount(v2) <= 2);
+
+      makeChart('chartRevenue', ()=>({
+        type:'line',
+        data:{ datasets:[
+          { label:'Дохід (gross)', data: xy(ds.labels, v1), borderColor: PALETTE[0], backgroundColor: withAlpha(PALETTE[0]), spanGaps:true, pointRadius: showPts ? 2 : 0 },
+          { label:'Нетто',         data: xy(ds.labels, v2), borderColor: PALETTE[1], backgroundColor: withAlpha(PALETTE[1]), spanGaps:true, pointRadius: showPts ? 2 : 0 },
+          { label:'Тренд gross (EMA-7)', data: xy(ds.labels, trend1), borderColor: T.slate, borderDash:[6,4], pointRadius:0, fill:false, spanGaps:true },
+          { label:'Тренд нетто (EMA-7)', data: xy(ds.labels, trend2), borderColor: T.ok,    borderDash:[6,4], pointRadius:0, fill:false, spanGaps:true }
+        ]},
+        options:{ ...baseOpts, scales:{ x: baseOpts.scales.x, y: yAxisCompact([v1, v2]) } }
+      }));
+    });
+  })();
+
+  // 2) Debts (paid vs unpaid)
+  (function(){
+    const el = document.getElementById('chartDebts'); if (!el) return;
+    observe(el, ()=>{
+      const pl = (S.debtsPaid||[]).map(x=>x._id);
+      const pv = (S.debtsPaid||[]).map(x=> toNumber(x.value ?? x.count) );
+      const ul = (S.debtsUnpaid||[]).map(x=>x._id);
+      const uv = (S.debtsUnpaid||[]).map(x=> toNumber(x.value ?? x.count) );
+      const merged = mergeTwoSeries(pl,pv,ul,uv);
+      const ds = downsampleCommon(merged.labels, [merged.a1, merged.a2], 220);
+      const v1 = ds.series[0], v2 = ds.series[1];
+
+      makeChart('chartDebts', ()=>({
+        type:'line',
+        data:{ datasets:[
+          { label:'Сплачені',   data: xy(ds.labels, v1), borderColor: T.ok,  backgroundColor: withAlpha(T.ok),  spanGaps:true },
+          { label:'Несплачені', data: xy(ds.labels, v2), borderColor: T.err, backgroundColor: withAlpha(T.err), spanGaps:true }
+        ]},
+        options:{ ...baseOpts, scales:{ x: baseOpts.scales.x, y: yAxisCompact([v1, v2]) } }
+      }));
+    });
+  })();
+
+  // 3) Users (registrations)
+  (function(){
+    const el = document.getElementById('chartUsers'); if (!el) return;
+    observe(el, ()=>{
+      const uL = (S.users||[]).map(x=>x._id);
+      const uV = (S.users||[]).map(x=> toNumber(x.count) || 0);
+      const uA = downsampleAligned(uL, uV, 220);
+      const showPts = nonNullCount(uA.values) <= 2;
+      makeChart('chartUsers', ()=>({
+        type:'line',
+        data:{ datasets:[
+          { label:'Реєстрації', data: xy(uA.labels, uA.values), borderColor: T.vio, backgroundColor: withAlpha(T.vio), spanGaps:true, pointRadius: showPts ? 2 : 0 }
+        ]},
+        options:{ ...baseOpts, scales:{ x: baseOpts.scales.x, y: yAxisCompact([uA.values]) } }
+      }));
+    });
+  })();
+
+  // 4) Visits (sessions)
+  (function(){
+    const el = document.getElementById('chartVisits'); if (!el) return;
+    observe(el, ()=>{
+      const vL = (S.visits||[]).map(x=>x._id);
+      const vV = (S.visits||[]).map(x=> toNumber(x.count) || 0);
+      const vA = downsampleAligned(vL, vV, 220);
+      const showPts = nonNullCount(vA.values) <= 2;
+      makeChart('chartVisits', ()=>({
+        type:'line',
+        data:{ datasets:[
+          { label:'Сесії', data: xy(vA.labels, vA.values), borderColor: T.sec, backgroundColor: withAlpha(T.sec), spanGaps:true, pointRadius: showPts ? 2 : 0 }
+        ]},
+        options:{ ...baseOpts, scales:{ x: baseOpts.scales.x, y: yAxisCompact([vA.values]) } }
+      }));
+    });
+  })();
+
+  // Автоперемалювання при зміні теми
+  const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+  media && media.addEventListener?.('change', ()=>location.reload());
+
+  /* ---------- (опційно) LIVE оновлення через socket.io ----------
+     const sock = io();
+     sock.on('analytics:update', (payload)=>{
+       const upd = CH.get('chartRevenue'); if (upd) {
+         const c = upd.chart; const D=c.data.datasets;
+         const lastX = D[0].data.at(-1)?.x;
+         if (lastX === payload.label) { D[0].data.at(-1).y = payload.revenue; D[1].data.at(-1).y = payload.netIncome; c.update('none'); }
+       }
+     });
+  ------------------------------------------------------------- */
+})();
+</script>
+
+<div id="chartModal" class="chart-modal" aria-hidden="true">
+  <div class="chart-modal__inner">
+    <div class="chart-modal__head">
+      <div class="chart-modal__title" id="chartModalTitle">Графік</div>
+      <div>
+        <button class="btn" id="chartModalReset">Скинути зум</button>
+        <button class="btn" id="chartModalDownload">Завантажити PNG</button>
+        <button class="btn" id="chartModalClose">Закрити</button>
+      </div>
+    </div>
+    <div class="chart-modal__body">
+      <canvas id="chartModalCanvas"></canvas>
+    </div>
+  </div>
+</div>
+
+<%- include('./partials/footer') %>

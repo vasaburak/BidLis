@@ -1,0 +1,1153 @@
+<%- include('../partials/header') %>
+<%
+// defaults щоб не падало, якщо роут не передав
+const activeSection = (typeof section !== 'undefined' && section) ? section : '';
+const counters = (typeof sectionCounters !== 'undefined' && sectionCounters) ? sectionCounters : {
+  published: 0,
+  awaiting_payment_confirm: 0,
+  awaiting_pickup_ready: 0,
+  awaiting_courier: 0
+};
+%>
+<%
+  // Фолбеки на випадок різних назв змінних у render()
+  const curSection =
+    (typeof activeSection !== 'undefined' && activeSection) ? activeSection :
+    (typeof section !== 'undefined' && section) ? section : '';
+
+  const ctr =
+    (typeof counters !== 'undefined' && counters) ? counters :
+    (typeof sectionCounters !== 'undefined' && sectionCounters) ? sectionCounters : {};
+
+  // Безпечна функція отримання лічильника
+  const getC = (k) => (typeof ctr[k] === 'number' ? ctr[k] : 0);
+%>
+
+<%
+  const sectionDateLabel = (function(s) {
+    switch (s) {
+      case 'published': return 'В секції з (дата входу)';
+      case 'won_awaiting_customer': return 'Додано в "Очікує дії" з';
+      case 'awaiting_payment_confirm': return 'Додано в "Очікує підтвердження" з';
+      case 'ready_for_pickup_list': return 'Додано в "Готові до забору" з';
+      case 'picked_up': return 'Додано в "Забрані" з';
+      case 'in_transit': return 'Додано в "В дорозі" з';
+      case 'delivered': return 'Додано в "Доставлено" з';
+      case 'green': return 'Додано в "Зелені" з';
+      case 'scheduled_publication': return 'Додано в "Дата публікації" з';
+      case 'return_unprocessed': return 'Додано в "Повернуті — не оброблені" з';
+      case 'return_processed':   return 'Додано в "Повернуті — оброблені" з';
+      default: return 'Od daty (конец)'; // бековий лейбл як було
+    }
+  })(curSection);
+%>
+
+<style>
+   .timer {
+    font-family: monospace;
+    color: #333;
+    font-size: 13px;
+    font-weight: bold;
+  }
+
+   .lot-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .lot-number {
+    font-size: 11px;
+    color: #666;
+    margin-bottom: 3px;
+  }
+
+  .lot-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .lot-actions form {
+    margin: 0;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 4px 8px;
+    font-size: 11px;
+    border-radius: 4px;
+    font-weight: bold;
+    color: white;
+  }
+
+  .badge-active { background-color: #27ae60; }
+  .badge-await { background-color: #f39c12; }
+  .badge-shipped { background-color: #3498db; }
+  .badge-pickup { background-color: #f57600; }
+  .badge-collected { background-color: #8e44ad; }
+  .badge-inactive { background-color: #7f8c8d; }
+
+  .btn-sm.btn-shipment {
+  background-color: #0066cc;
+  color: white;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  margin-left: 4px;
+  border: none;
+  cursor: pointer;
+}
+.btn-sm.btn-shipment:hover {
+  background-color: #004f9e;
+}
+  button.button.green { background-color: #27ae60; }
+button.button.green:hover { background-color: #219150; }
+
+button.button.red { background-color: #c0392b; }
+button.button.red:hover { background-color: #a83226; }
+
+button.button.blue { background-color: #2980b9; }
+button.button.blue:hover { background-color: #2471a3; }
+
+.button.orange {
+  background-color: #f39c12;
+  color: white;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+  body { font-family: Arial; background: #f9f9f9; padding: 30px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    box-shadow: 0 0 10px rgba(0,0,0,0.1);
+  }
+  th, td {
+    padding: 12px;
+    border-bottom: 2px solid #090000;
+    text-align: left;
+    color: #000000;
+  }
+  th {
+    background-color: #f0f0f0;
+  }
+  h2 {
+    text-align: center;
+    margin-bottom: 25px;
+  }
+  a.button, button.button {
+    padding: 6px 10px;
+    background-color: #e67e22;
+    color: white;
+    text-decoration: none;
+    border: none;
+    border-radius: 4px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  a.button:hover, button.button:hover {
+    background-color: #cf711f;
+  }
+  .badge-blue {
+  background-color: #2980b9;
+  color: white;
+  padding: 4px 6px;
+  font-size: 10px;
+  border-radius: 3px;
+  margin-top: 4px;
+}
+
+#bulkRestorePanel {
+  display: none;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #fff;
+  border-top: 2px solid #ccc;
+  padding: 15px;
+  box-shadow: 0 -2px 6px rgba(0,0,0,0.1);
+  z-index: 1000;
+  max-height: 100vh;
+  overflow-y: auto;
+}
+.badge-await-confirm { background-color: #8e44ad; } /* фіолетовий */
+.badge-unsold { background-color: #95a5a6; }        /* сірий для "Невиграний" */
+.badge-scheduled { background-color: #2d9cdb; } /* синій */
+</style>
+<% function isExpired(endTime) {
+  return new Date(endTime) < new Date();
+} %>
+<h2 style="display: flex; justify-content: space-between; align-items: center;">
+    Lista wszystkich licytacji
+  </h2>
+  <div style="display:flex; gap:10px; align-items:center; margin:8px 0 14px;">
+    <a href="/admin/add-lot" class="button" style="font-size: 15px;">+ Dodaj nowy lot</a>
+  
+    <button type="button" id="bulkDeleteBtn" class="button" style="font-size:15px; background:#c0392b;">
+      🗑️ Usuń wiele
+    </button>
+    
+    <button type="button" id="bulkRestoreBtn" class="button" style="font-size: 15px; background-color: #0066cc;">
+      ♻️ Przywróć wiele
+    </button>
+
+  </div>
+
+  <!-- ===== SECTIONS TABS (top row) ===== -->
+<style>
+  .sections-bar {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin: 10px 0 18px 0;
+  }
+  .section-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 12px; border-radius: 999px; background: #eef2f6; color: #123;
+    text-decoration: none; font-size: 13px; border: 1px solid #d9e2ec;
+  }
+  .section-pill.active { background: #003366; color: #fff; border-color: #003366; }
+  .section-count { font-weight: 700; padding: 2px 6px; border-radius: 10px; background: #fff; }
+  .section-pill.active .section-count { background: rgba(255,255,255,0.25); color: #fff; }
+</style>
+
+<div class="sections-bar">
+  <a class="section-pill <%= curSection === 'green' ? 'active' : '' %>" href="/admin/lots?section=green">
+    🌿 Зелені лоти
+    <span class="section-count"><%= getC('green') %></span>
+  </a>
+
+  <a class="section-pill <%= activeSection === 'unsold' ? 'active' : '' %>" href="/admin/lots?section=unsold">
+    ❌ Невиграні
+    <span class="section-count"><%= counters.unsold %></span>
+  </a>
+  
+  <a class="section-pill <%= activeSection === 'scheduled_publication' ? 'active' : '' %>"
+    href="/admin/lots?section=scheduled_publication">
+    📅 Дата публікації
+    <span class="section-count"><%= counters.scheduled_publication || 0 %></span>
+  </a>
+
+  <a class="section-pill <%= activeSection === 'published' ? 'active' : '' %>" href="/admin/lots?section=published">
+    ✅ Опубліковані
+    <span class="section-count"><%= counters.published %></span>
+  </a>
+
+  <a class="section-pill <%= activeSection === 'won_awaiting_customer' ? 'active' : '' %>"
+    href="/admin/lots?section=won_awaiting_customer">
+    🏁 Виграні — очікують дії клієнта
+    <span class="section-count"><%= counters.won_awaiting_customer || 0 %></span>
+ </a>
+ 
+  <a class="section-pill <%= activeSection === 'awaiting_payment_confirm' ? 'active' : '' %>" href="/admin/lots?section=awaiting_payment_confirm">
+    💳 Очікують підтвердження оплати
+    <span class="section-count"><%= counters.awaiting_payment_confirm %></span>
+  </a>
+  
+  <a class="section-pill <%= activeSection === 'awaiting_pickup_ready' ? 'active' : '' %>" href="/admin/lots?section=awaiting_pickup_ready">
+    🏷️ Очікують підтвердження «готово до самовивозу»
+    <span class="section-count"><%= counters.awaiting_pickup_ready %></span>
+  </a>
+  
+  <a class="section-pill <%= activeSection === 'awaiting_courier' ? 'active' : '' %>" href="/admin/lots?section=awaiting_courier">
+    🚚 Очікують на відправку курʼєром
+    <span class="section-count"><%= counters.awaiting_courier %></span>
+  </a>
+  
+ <a class="section-pill <%= activeSection === 'ready_for_pickup_list' ? 'active' : '' %>"
+  href="/admin/lots?section=ready_for_pickup_list">
+  🟧 Готові до забору
+  <span class="section-count"><%= counters.ready_for_pickup_list || 0 %></span>
+</a>
+
+<a class="section-pill <%= activeSection === 'picked_up' ? 'active' : '' %>"
+  href="/admin/lots?section=picked_up">
+  🟩 Забрані
+  <span class="section-count"><%= counters.picked_up || 0 %></span>
+</a>
+
+<a class="section-pill <%= activeSection === 'in_transit' ? 'active' : '' %>"
+  href="/admin/lots?section=in_transit">
+  🚚 В дорозі
+  <span class="section-count"><%= counters.in_transit || 0 %></span>
+</a>
+
+<a class="section-pill <%= activeSection === 'delivered' ? 'active' : '' %>"
+  href="/admin/lots?section=delivered">
+  ✅ Доставлено
+  <span class="section-count"><%= counters.delivered || 0 %></span>
+</a>
+<a class="section-pill <%= activeSection === 'return_unprocessed' ? 'active' : '' %>"
+  href="/admin/lots?section=return_unprocessed">
+ ↩️ Повернуті — не оброблені
+ <span class="section-count"><%= counters.return_unprocessed || 0 %></span>
+</a>
+
+<a class="section-pill <%= activeSection === 'return_processed' ? 'active' : '' %>"
+  href="/admin/lots?section=return_processed">
+ ✅ Повернуті — оброблені
+ <span class="section-count"><%= counters.return_processed || 0 %></span>
+</a>
+
+<a class="section-pill <%= activeSection === 'overdue_checkout' ? 'active' : '' %>"
+  href="/admin/lots?section=overdue_checkout">
+  ⏰ Просрочене оформлення
+  <span class="section-count"><%= counters.overdue_checkout || 0 %></span>
+</a>
+
+</div>
+<!-- ===== /SECTIONS TABS ===== -->
+  <form method="GET" action="/admin/lots" style="margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 15px; align-items: flex-end;">
+    <div>
+      <label>Tytuł:</label><br>
+      <input type="text" name="title" value="<%= query.title || '' %>" placeholder="Szukaj po tytule">
+    </div>
+  
+    <div>
+      <label>Numer lotu:</label><br>
+      <input type="text" name="lotNumber" value="<%= query.lotNumber || '' %>" placeholder="LOT-XXXXXX">
+    </div>
+  
+    <div>
+      <label>Miasto:</label><br>
+      <input type="text" name="city" value="<%= query.city || '' %>" placeholder="Warszawa">
+    </div>
+  
+    <div>
+      <label>Status:</label><br>
+      <select name="status">
+        <option value="">Wszystkie</option>
+        <option value="active" <%= query.status === 'active' ? 'selected' : '' %>>Aktywny</option>
+        <option value="unpaid" <%= query.status === 'unpaid' ? 'selected' : '' %>>Oczekuje na płatność</option>
+        <option value="ready_for_pickup" <%= query.status === 'ready_for_pickup' ? 'selected' : '' %>>Gotowe do odbioru</option>
+        <option value="shipped" <%= query.status === 'shipped' ? 'selected' : '' %>>Wysłane</option>
+        <option value="ended" <%= query.status === 'ended' ? 'selected' : '' %>>Zakończone</option>
+      </select>
+    </div>
+  
+    <div>
+      <label><%= sectionDateLabel %>:</label><br>
+      <input type="date" name="dateFrom" value="<%= query.dateFrom || '' %>">
+    </div>
+    
+    <div>
+      <label>Do daty:</label><br>
+      <input type="date" name="dateTo" value="<%= query.dateTo || '' %>">
+    </div>
+
+    <div>
+      <button type="submit" class="button orange">Filtruj</button>
+      <a href="/admin/lots" class="button" style="background-color: #ccc; color: #000;">Resetuj</a>
+    </div>
+    <input type="hidden" name="section" value="<%= curSection %>">
+  </form>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:42px;">Wybr.</th>
+        <th>Grupowy</th>
+        <th>Tytuł</th>
+        <th>Kategoria</th>
+        <th>Cena</th>
+        <th>Miasto</th>
+        <th>Czas</th>
+        <th>Akcje</th>
+      </tr>
+    </thead>
+  
+    <tbody>
+      <% lots.forEach(lot => { 
+           const now = new Date();
+           const expired = lot.endTime ? (now > new Date(lot.endTime)) : false;
+           const hasWinner = !!lot.winner;
+           const nowTs = Date.now();
+           const endTs = lot && lot.endTime ? new Date(lot.endTime).getTime() : null;
+           const isExpiredLotBadge = (endTs !== null) ? (endTs < nowTs) : false;
+           const inWonAwaitingSection = (activeSection === 'won_awaiting_customer');
+           const inAwaitingConfirmSection = (activeSection === 'awaiting_payment_confirm');
+           const inOverdueSection = (activeSection === 'overdue_checkout');
+      %>
+      <tr data-row-id="<%= lot._id %>">
+        <!-- Wybr. -->
+        <td>
+          <!-- delete-checkbox: показується у режимі масового видалення -->
+          <input type="checkbox"
+                 class="delete-checkbox"
+                 value="<%= lot._id %>"
+                 style="transform: scale(1.2); display:none;" />
+  
+          <!-- restore-checkbox: лише для прострочених -->
+          <% if (expired) { %>
+            <input type="checkbox"
+                   class="restore-checkbox"
+                   value="<%= lot._id %>"
+                   style="margin-left:6px; transform: scale(1.2); display:none;" />
+          <% } %>
+        </td>
+  
+        <!-- Grupowy -->
+        <td>
+          <% if (lot.groupToken) { %>
+            <span style="color:#2980b9;">🧩 <%= lot.groupToken.slice(0, 6) %>...</span>
+          <% } else { %>
+            —
+          <% } %>
+        </td>
+  
+        <!-- Tytuł (з метаданими/бейджами) -->
+        <td>
+          <div class="lot-meta">
+            <div style="font-weight:600;"><%= lot.title %></div>
+            <span class="lot-number">[<%= lot.lotNumber %>]</span>
+  
+            <% if (curSection && lot.sectionDates && lot.sectionDates[curSection]) { %>
+              <div style="font-size:11px; color:#333; margin-top:4px;">
+                ⏱ Додано: <%= new Date(lot.sectionDates[curSection]).toLocaleString('pl-PL') %>
+              </div>
+            <% } %>
+  
+            <% if (lot.groupToken) { %>
+              <span class="badge badge-blue" title="Ten lot należy do grupy płatności">🧾 Grupa</span>
+              <span style="font-size:11px; color:#2980b9;">🧩 Grupa: <%= lot.groupToken %></span>
+            <% } %>
+  
+            <% if (!hasWinner) { %>
+              <% if (lot.isPublished && lot.startTime && new Date(lot.startTime) > now) { %>
+                <span class="badge badge-scheduled">📅 Zaplanowano</span>
+              <% } else if (isExpiredLotBadge) { %>
+                <span class="badge badge-unsold">Niewygrany</span>
+              <% } else { %>
+                <span class="badge badge-active">Aktywny</span>
+              <% } %>
+            <% } else if (lot.invoiceReady && !lot.invoice && lot.groupToken) { %>
+              <span class="badge badge-await">🕓 Czeka na fakturę grupową</span>
+            <% } else if (
+                inWonAwaitingSection &&
+                lot.paymentStatus === 'unpaid' &&
+                lot.orderStatus === 'payment_required'
+            ) { %>
+              <span class="badge badge-await">Очікує на оплату</span>
+            <% } else if (
+                inAwaitingConfirmSection &&
+                (lot.paymentStatus === 'pending' || lot.paymentStatus === 'awaiting_admin_confirmation') &&
+                (lot.orderStatus === 'awaiting_payment_confirmation' || lot.orderStatus === 'awaiting_admin_confirmation' || lot.orderStatus === 'pending')
+            ) { %>
+              <span class="badge badge-await-confirm">Очікує підтвердження оплати</span>
+            <% } else if (inOverdueSection) { %>
+              <span class="badge badge-await">⏰ Po terminie</span>
+            <% } else if (lot.orderStatus === 'awaiting_shipment') { %>
+              <span class="badge badge-await">Oczekuje na wysyłkę</span>
+            <% } else if (lot.orderStatus === 'in_transit' || lot.orderStatus === 'shipped') { %>
+              <span class="badge badge-shipped"><%= lot.orderStatus === 'in_transit' ? 'W drodze' : 'Wysłane' %></span>
+            <% } else if (lot.orderStatus === 'ready_for_pickup') { %>
+              <span class="badge badge-pickup">Gotowe do odbioru</span>
+            <% } else if (lot.isCollected || lot.orderStatus === 'collected') { %>
+              <span class="badge badge-collected">Odebrane</span>
+
+            <% } else { %>
+              <span class="badge badge-inactive">Nieaktywny</span>
+            <% } %>
+            <% if (lot.returnInfo && lot.returnInfo.state === 'unprocessed') { %>
+  <span class="badge badge-await" title="Лот у процесі повернення">↩️ Повернення — не оброблено</span>
+<% } %>
+<% if (lot.returnInfo && lot.returnInfo.state === 'processed') { %>
+  <span class="badge badge-active" title="Повернення завершено">✅ Повернення — оброблено</span>
+<% } %>
+          </div>
+        </td>
+  
+        <!-- Kategoria -->
+        <td><%= lot.category %></td>
+  
+        <!-- Cena -->
+        <td>
+          <strong><%= lot.currentPrice %> zł</strong>
+          <small style="color:#999; display:block;">
+            <%= !lot.winner ? '(Aktualna cena)' : '(Cena końcowa)' %>
+          </small>
+        </td>
+  
+        <!-- Miasto -->
+        <td><%= lot.city ? lot.city : (lot.location && lot.location.city ? lot.location.city : '') %></td>
+  
+        <!-- Czas -->
+        <td>
+          <% if (!lot.winner && lot.startTime && new Date(lot.startTime) > now) { %>
+            <small style="color:#555; display:block;">Start za:</small>
+            <span class="timer" data-mode="toStart" data-start="<%= new Date(lot.startTime).toISOString() %>"></span>
+          <% } else if (!lot.winner && lot.endTime) { %>
+            <span class="timer" data-mode="toEnd" data-end="<%= new Date(lot.endTime).toISOString() %>"></span>
+          <% } else if (lot.endTime) { %>
+            <%= new Date(lot.endTime).toLocaleString('pl-PL') %>
+          <% } else { %>
+            —
+          <% } %>
+        </td>
+  
+        <!-- Akcje -->
+        <td>
+          <div class="lot-actions">
+            <!-- ℹ️ Деталі — ПІД КОЖНИМ лотом, включно з green -->
+            <button type="button"
+                    class="button blue details-btn"
+                    data-lot-id="<%= lot._id %>">
+              ℹ️ Деталі
+            </button>
+  
+            <% if (activeSection === 'green') { %>
+              <a href="/admin/green/publish/<%= lot._id %>" class="btn btn-success btn-sm">Опублікувати</a>
+            <% } %>
+  
+            <% if (activeSection !== 'green') { %>
+              <a href="/lots/<%= lot._id %>" class="button" target="_blank">👁️ Zobacz</a>
+              <a href="/admin/edit-lot/<%= lot._id %>" class="button">✏️ Edytuj</a>
+  
+              <% if (lot.paymentStatus === 'pending' || lot.paymentStatus === 'awaiting_admin_confirmation') { %>
+                <form action="/admin/confirm-payment/<%= lot._id %>" method="POST" style="display:inline;">
+                  <input type="hidden" name="section" value="<%= curSection %>">
+                  <button type="submit" class="button green">✔️ Potwierdź płatność</button>
+                </form>
+                <form action="/admin/reset-payment/<%= lot._id %>" method="POST" style="display:inline;">
+                  <input type="hidden" name="section" value="<%= curSection %>">
+                  <button type="submit" class="button red">❌ Płatność nie dotarła</button>
+                </form>
+              <% } else if (lot.paymentStatus === 'paid') { %>
+                <% if (lot.deliveryMethod === 'pickup') { %>
+                  <% if (lot.orderStatus === 'ready_for_pickup') { %>
+                    <div class="button orange" style="margin-top:5px;">✅ Gotowe do odbioru</div>
+                  <% } else if (lot.orderStatus === 'paid_waiting_pickup') { %>
+                    <!-- FIX: правильний роут -->
+                    <form action="/admin/mark-ready-pickup/<%= lot._id %>" method="POST" style="margin-top:5px;">
+                      <input type="hidden" name="section" value="<%= curSection %>">
+                      <button class="button green">✅ Oznacz jako gotowe do odbioru</button>
+                    </form>
+                  <% } %>
+                <% } else if (lot.orderStatus === 'shipped') { %>
+                  <div class="button orange" style="margin-top:5px;">📦 Wysłane</div>
+                <% } %>
+              <% } %>
+  
+              <% if (
+                lot.deliveryMethod === 'courier' &&
+                lot.paymentStatus === 'paid' &&
+                (!lot.deliveryDetails || !lot.deliveryDetails.trackingNumber)
+              ) { %>
+                <!-- форма тут не потрібна, кнопка відкриває попап -->
+                <button type="button" class="button blue" onclick="openTracking('<%= lot._id %>', event)">🚚 Dodaj numer</button>
+                 <% } %>
+  
+              <% if (lot.deliveryDetails && lot.deliveryDetails.trackingNumber) { %>
+                <div style="margin-top:8px; background:#eef6ff; padding:6px 10px; border-radius:4px; font-size:13px; color:#003366;">
+                  <strong>📦 Tracking:</strong> <%= lot.deliveryDetails.trackingNumber %>
+                </div>
+              <% } %>
+  
+              <!-- FIX: правильний роут видалення (POST /admin/delete/:id якщо router maунтиться на /admin) -->
+              <form action="/admin/delete/<%= lot._id %>" method="POST" style="display:inline;">
+                <input type="hidden" name="section" value="<%= curSection %>">
+                <button class="button red" onclick="return confirm('Czy na pewno usunąć?')">🗑️ Usuń</button>
+              </form>
+  
+              <a href="/admin/lots/<%= lot._id %>/duplicate-form">🔁 Перепублікувати як новий</a>
+  
+              <% if (lot.deliveryMethod === 'pickup' && lot.orderStatus === 'ready_for_pickup') { %>
+                <form action="/admin/mark-collected/<%= lot._id %>" method="POST" style="display:inline;">
+                  <input type="hidden" name="section" value="<%= curSection %>">
+                  <button type="submit" class="button green">✅ Забрано</button>
+                </form>
+              <% } %>
+  
+              <% if (lot.deliveryMethod !== 'pickup' && (lot.orderStatus === 'in_transit' || lot.orderStatus === 'shipped')) { %>
+                <form action="/admin/mark-delivered/<%= lot._id %>" method="POST" style="display:inline;">
+                  <input type="hidden" name="section" value="<%= curSection %>">
+                  <button type="submit" class="button green">✅ Доставлено</button>
+                </form>
+              <% } %>
+              <% const hasReturnState = !!(lot.returnInfo && lot.returnInfo.state); %>
+
+              <% if (!hasReturnState && (activeSection === 'picked_up' || activeSection === 'delivered')) { %>
+                <form action="/admin/return-start/<%= lot._id %>" method="POST" style="display:inline;">
+                  <input type="hidden" name="section" value="<%= curSection %>">
+                  <button type="submit" class="button red">↩️ зворот</button>
+                </form>
+              <% } %>
+              <% if (activeSection === 'return_unprocessed') { %>
+                <form action="/admin/return-complete/<%= lot._id %>" method="POST" style="display:inline;">
+                  <input type="hidden" name="section" value="<%= curSection %>">
+                  <button type="submit" class="button green">✅ Успішне повернення</button>
+                </form>
+              <% } %>
+              
+              <% if (expired) { %>
+                <!-- FIX: reset-lot — це POST -->
+                <form action="/admin/reset-lot/<%= lot._id %>" method="POST" style="display:inline;">
+                  <button class="button" style="background-color:#0066cc;">♻️ Przywróć</button>
+                </form>
+              <% } %>
+            <% } %>
+          </div>
+        </td>
+      </tr>
+  
+      <!-- Рядок-деталі -->
+      <tr class="details-row" data-lot-id="<%= lot._id %>" style="display:none;">
+        <td colspan="8">
+          <div id="lot-details-<%= lot._id %>"></div>
+        </td>
+      </tr>
+      <% }) %>
+    </tbody>
+  </table>
+
+  <!-- ✅ Нижня панель для масового відновлення -->
+<div id="bulkRestorePanel" style="display:none; position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:2px solid #ccc; padding:15px; box-shadow:0 -2px 6px rgba(0,0,0,0.1); z-index:1000;">
+  <form id="bulkRestoreForm" method="POST" action="/admin/restore-multiple" style="display:flex; flex-wrap:wrap; gap:15px; align-items:center; justify-content:space-between;">
+    <label style="flex-grow:1; min-width:220px;">
+      Data i godzina zakończenia:
+      <input type="datetime-local" name="endTime" required style="width:100%;" />
+    </label>
+    <input type="hidden" name="section" value="<%= curSection %>">
+    <input type="hidden" name="lotIds" id="selectedLotsInput" />
+    <button type="submit" class="button green">🔄 Opublikuj wybrane</button>
+  </form>
+</div>
+
+<!-- ✅ Нижня панель для масового видалення -->
+<div id="bulkDeletePanel" style="display:none; position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:2px solid #ccc; padding:15px; box-shadow:0 -2px 6px rgba(0,0,0,0.1); z-index:1000;">
+  <form id="bulkDeleteForm" method="POST" action="/admin/lots/bulk-delete" style="display:flex; gap:16px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+    <div style="font-weight:700; color:#c0392b;">
+      Вибрано лотів: <span id="bulkDeleteCount">0</span>
+    </div>
+    <input type="hidden" name="lotIds" id="selectedDeleteLotsInput" />
+    <button type="submit" class="button red" style="background:#c0392b;">🗑️ Potwierdź usunięcie</button>
+  </form>
+</div>
+
+<style>
+  .details-btn.is-open { background:#1f6fb2; }
+</style>
+
+<style>
+  input.prevent-scroll:focus {
+    scroll-margin-top: 0 !important;
+    scroll-behavior: auto !important;
+  }
+  </style>
+<style>
+  /* NEW: коли модалка відкрита — фіксуємо сторінку, щоб фокус не тягнув угору */
+  ._modalLocked {
+    position: fixed;
+    width: 100%;
+    left: 0;
+    right: 0;
+  }
+</style>
+<style>
+  /* Фіксація сторінки під час відкритого попапа */
+  ._modalLocked {
+    position: fixed;
+    width: 100%;
+    left: 0; right: 0;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    touch-action: none;
+  }
+
+  /* Напівпрозорий фон */
+  #trackingOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.2);
+    z-index: 9998;
+  }
+
+  /* Якорний поповер */
+  #trackingPopover {
+    display: none;
+    position: fixed;   /* важливо: до візуального в’юпорту */
+    z-index: 9999;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.2);
+    padding: 12px;
+    max-width: 92vw;
+  }
+  #trackingPopover .arrow {
+    position: absolute;
+    width: 10px; height: 10px;
+    background: #fff;
+    border-left: 1px solid #ddd;
+    border-top: 1px solid #ddd;
+    transform: rotate(45deg);
+  }
+</style>
+
+<script>
+function fmt(d,h,m,s){
+  return (d<10?'0':'')+d+'d '+
+         (h<10?'0':'')+h+'h '+
+         (m<10?'0':'')+m+'m '+
+         (s<10?'0':'')+s+'s';
+}
+
+function tick(){
+  const now = Date.now();
+  document.querySelectorAll('.timer').forEach(el => {
+    const mode = el.dataset.mode || 'toEnd';
+    let target = null;
+
+    if (mode === 'toStart' && el.dataset.start) {
+      target = new Date(el.dataset.start).getTime();
+    } else if (el.dataset.end) {
+      target = new Date(el.dataset.end).getTime();
+    }
+
+    if (!target || Number.isNaN(target)) {
+      el.textContent = '—';
+      return;
+    }
+
+    const diff = target - now;
+
+    if (diff <= 0) {
+      el.textContent = (mode === 'toStart') ? 'Rozpoczęta' : 'Zakończona';
+      return;
+    }
+
+    const d = Math.floor(diff / 86400000);            // дні
+    const h = Math.floor((diff % 86400000) / 3600000); // години
+    const m = Math.floor((diff % 3600000) / 60000);    // хвилини
+    const s = Math.floor((diff % 60000) / 1000);       // секунди
+
+    el.textContent = fmt(d,h,m,s);
+  });
+}
+
+tick();
+setInterval(tick, 1000);
+</script>
+
+<!-- Кнопка "вгору" -->
+<button id="scrollToTopBtn" title="Do góry">↑</button>
+
+
+<!-- Скрипт -->
+<script>
+  window.onscroll = function() {
+    const btn = document.getElementById("scrollToTopBtn");
+    if (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300) {
+      btn.style.display = "block";
+    } else {
+      btn.style.display = "none";
+    }
+  };
+
+  document.getElementById("scrollToTopBtn").addEventListener("click", function() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+</script>
+<script>
+  const bulkBtn = document.getElementById('bulkRestoreBtn');
+  const bulkPanel = document.getElementById('bulkRestorePanel');
+  const checkboxes = document.querySelectorAll('.restore-checkbox');
+  const hiddenInput = document.getElementById('selectedLotsInput');
+
+  // додаємо динамічний відступ знизу, щоб панель не перекривала поля
+  function setBottomPadding(active) {
+    document.body.style.paddingBottom = active ? '100px' : '';
+  }
+
+  bulkBtn.addEventListener('click', (e) => {
+    // e.preventDefault(); // кнопка, не потрібно
+    checkboxes.forEach(cb => cb.style.display = 'inline-block');
+    bulkPanel.style.display = 'flex';
+    setBottomPadding(true);           // ✅ не перекривати нижні поля
+    // ❌ БІЛЬШЕ НЕ СКРОЛИМО ВНИЗ
+  });
+
+  document.getElementById('bulkRestoreForm').addEventListener('submit', (e) => {
+    const selected = Array.from(checkboxes)
+      .filter(cb => cb.checked)
+      .map(cb => cb.value);
+
+    if (selected.length === 0) {
+      alert('Wybierz przynajmniej jeden lot.');
+      e.preventDefault();
+      return;
+    }
+    hiddenInput.value = JSON.stringify(selected);
+    setBottomPadding(false);          // повернути відступ після сабміту
+  });
+</script>
+
+<script>
+  // ===== Масове видалення =====
+  const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+  const bulkDeletePanel = document.getElementById('bulkDeletePanel');
+  const deleteCheckboxes = document.querySelectorAll('.delete-checkbox');
+  const deleteHiddenInput = document.getElementById('selectedDeleteLotsInput');
+  const deleteCountEl = document.getElementById('bulkDeleteCount');
+  const bulkDeleteForm = document.getElementById('bulkDeleteForm');
+
+  let deleteModeOn = false;
+
+  function setBottomPadding(active) {
+    document.body.style.paddingBottom = active ? '100px' : '';
+  }
+
+  function updateDeletePanel() {
+    const selected = Array.from(deleteCheckboxes).filter(cb => cb.checked).map(cb => cb.value);
+    deleteCountEl.textContent = selected.length;
+    const visible = selected.length > 0 || deleteModeOn;
+    bulkDeletePanel.style.display = visible ? 'flex' : 'none';
+    setBottomPadding(visible); // ✅ щоб панель не перекривала інпути знизу
+    deleteHiddenInput.value = JSON.stringify(selected);
+  }
+
+  bulkDeleteBtn.addEventListener('click', () => {
+    deleteModeOn = !deleteModeOn;
+    deleteCheckboxes.forEach(cb => {
+      cb.style.display = deleteModeOn ? 'inline-block' : 'none';
+      if (!deleteModeOn) cb.checked = false;
+    });
+    updateDeletePanel();
+    // ❌ НІЯКОГО window.scrollTo(...)
+  });
+
+  deleteCheckboxes.forEach(cb => {
+    cb.style.display = 'none';
+    cb.addEventListener('change', updateDeletePanel);
+  });
+
+  bulkDeleteForm.addEventListener('submit', (e) => {
+    const selected = Array.from(deleteCheckboxes).filter(cb => cb.checked);
+    if (selected.length === 0) {
+      alert('Wybierz przynajmniej jeden lot do usunięcia.');
+      e.preventDefault();
+      return;
+    }
+    if (!confirm(`Usunąć ${selected.length} licytacji? Tej operacji nie można cofnąć.`)) {
+      e.preventDefault();
+      return;
+    }
+    setBottomPadding(false); // повернути відступ після сабміту
+  });
+</script>
+
+<script>
+  let savedScrollY = 0;
+
+  function prepareTrackingFocus(event, input) {
+    // Зберігаємо позицію
+    savedScrollY = window.scrollY;
+    // Блокуємо автоскрол
+    event.preventDefault();
+    input.focus({ preventScroll: true });
+    setTimeout(() => {
+      window.scrollTo({ top: savedScrollY });
+    }, 0);
+  }
+
+  function handleTrackingFocus(input) {
+    // Фіксуємо курсор в кінці без скролу
+    setTimeout(() => {
+      input.setSelectionRange(input.value.length, input.value.length);
+      window.scrollTo({ top: savedScrollY });
+    }, 0);
+  }
+
+  function saveScrollPosition() {
+    // Опціонально: можна зберегти в сесію
+    sessionStorage.setItem('scrollY', window.scrollY);
+  }
+
+  // Якщо після сабміту редірект на ту ж сторінку — відновлюємо скрол
+  document.addEventListener('DOMContentLoaded', () => {
+    const y = sessionStorage.getItem('scrollY');
+    if (y) {
+      window.scrollTo({ top: parseInt(y) });
+      sessionStorage.removeItem('scrollY');
+    }
+  });
+</script>
+  
+<div id="trackingOverlay" onclick="closeTracking()"></div>
+
+<div id="trackingPopover" role="dialog" aria-modal="true">
+  <div class="arrow" id="trackingArrow"></div>
+  <form id="trackingForm" method="POST" style="margin:0;">
+    <input type="text" name="trackingNumber" placeholder="Numer przesyłki"
+           class="form-control mb-2" required autocomplete="off">
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <button type="submit" class="btn btn-success btn-sm">✅ Dodaj</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeTracking()">❌ Anuluj</button>
+    </div>
+  </form>
+</div>
+
+<script>
+  // === Anchored tracking popover (повністю без руху сторінки) ===
+  let _modalOpen = false;
+  let _modalScrollY = 0;
+  let _anchorRect = null;   // rect кнопки на момент кліку
+
+  function lockScroll() {
+    _modalScrollY = window.scrollY || window.pageYOffset || 0;
+    document.documentElement.style.scrollBehavior = 'auto'; // без анімацій
+    document.body.classList.add('_modalLocked');
+    // фіксуємо тіло на місці, щоб не їхало при фокусі/клавіатурі
+    document.body.style.top = `-${_modalScrollY}px`;
+    window.__forceScrollY = _modalScrollY; // для персисту перед сабмітом
+  }
+  function unlockScroll() {
+    const y = _modalScrollY || 0;
+    document.body.classList.remove('_modalLocked');
+    document.body.style.top = '';
+    window.scrollTo(0, y);
+    window.__forceScrollY = undefined;
+  }
+
+  function getViewportBox() {
+    const vv = window.visualViewport;
+    return {
+      w: vv ? vv.width  : window.innerWidth,
+      h: vv ? vv.height : window.innerHeight,
+      x: vv ? vv.offsetLeft : 0,
+      y: vv ? vv.offsetTop  : 0
+    };
+  }
+
+  function positionPopover() {
+    if (!_anchorRect) return;
+    const pop = document.getElementById('trackingPopover');
+    const arrow = document.getElementById('trackingArrow');
+    const vp = getViewportBox();
+
+    // Розміри поповера (він уже display:block, але могла бути visibility:hidden)
+    const pw = pop.offsetWidth;
+    const ph = pop.offsetHeight;
+    const pad = 8, gap = 10;
+
+    // Базові координати якоря у видимому в’юпорті
+    // _anchorRect це getBoundingClientRect() кнопки на момент відкриття
+    let left = vp.x + _anchorRect.right + gap;   // right placement
+    let top  = vp.y + (_anchorRect.top + _anchorRect.height / 2 - ph / 2);
+    let side = 'right';
+
+    // Якщо не влазить справа — ставимо зліва
+    if (left + pw + pad > vp.x + vp.w) {
+      left = vp.x + _anchorRect.left - gap - pw;
+      side = 'left';
+    }
+    // Вертикальний clamp до в'юпорту
+    if (top < vp.y + pad) top = vp.y + pad;
+    if (top + ph + pad > vp.y + vp.h) top = vp.y + vp.h - ph - pad;
+
+    pop.style.left = Math.round(left) + 'px';
+    pop.style.top  = Math.round(top)  + 'px';
+
+    // Стрілка
+    const aw = 10;
+    if (side === 'right') {
+      arrow.style.left = '-6px'; arrow.style.right = '';
+      arrow.style.borderLeftColor = '#ddd'; arrow.style.borderTopColor = '#ddd';
+    } else {
+      arrow.style.right = '-6px'; arrow.style.left = '';
+      arrow.style.borderLeftColor = '#ddd'; arrow.style.borderTopColor = '#ddd';
+    }
+    // Вирівнюємо стрілку по центру відносно кнопки (з урах. clamp)
+    const anchorCenter = vp.y + _anchorRect.top + _anchorRect.height / 2;
+    let arrowTop = anchorCenter - top - aw / 2;
+    arrowTop = Math.max(12, Math.min(ph - 12, arrowTop));
+    arrow.style.top = Math.round(arrowTop) + 'px';
+  }
+
+  function openTracking(lotId, ev) {
+    ev && ev.preventDefault();
+    const btn = ev ? (ev.currentTarget || ev.target.closest('button')) : null;
+    if (!btn) return;
+
+    const pop = document.getElementById('trackingPopover');
+    const overlay = document.getElementById('trackingOverlay');
+    const form = document.getElementById('trackingForm');
+    form.action = `/admin/add-tracking/${lotId}`;
+
+    // Зберігаємо геометрію кнопки на момент кліку
+    _anchorRect = btn.getBoundingClientRect();
+
+    // Показуємо елементи й блокуємо скрол сторінки
+    overlay.style.display = 'block';
+    pop.style.display = 'block';
+    pop.style.visibility = 'hidden'; // спершу виміряємо, потім покажемо
+    lockScroll();
+
+    // Розташування поруч із кнопкою
+    positionPopover();
+    pop.style.visibility = 'visible';
+
+    // Фокус в інпут без автоскролу
+    const input = form.querySelector('input[name="trackingNumber"]');
+    if (input) {
+      setTimeout(() => {
+        try {
+          input.focus({ preventScroll: true });
+          const len = input.value.length;
+          input.setSelectionRange(len, len);
+        } catch(_) { input.focus(); }
+        // На випадок «ригів» мобільних — повертаємо фіксовану позицію
+        window.scrollTo(0, _modalScrollY);
+      }, 0);
+    }
+
+    _modalOpen = true;
+  }
+
+  function closeTracking() {
+    document.getElementById('trackingOverlay').style.display = 'none';
+    document.getElementById('trackingPopover').style.display = 'none';
+    _anchorRect = null;
+    _modalOpen = false;
+    unlockScroll();
+  }
+
+  // Перепозиціонувати поповер при зміні візуального в’юпорту (клавіатура iOS/Android)
+  if (window.visualViewport) {
+    visualViewport.addEventListener('resize', () => { if (_modalOpen) positionPopover(); });
+    visualViewport.addEventListener('scroll', () => { if (_modalOpen) positionPopover(); });
+  }
+  window.addEventListener('resize', () => { if (_modalOpen) positionPopover(); });
+
+  // Забороняємо прокрутку, якщо юзер все ж чіпляється за скрол під попапом
+  window.addEventListener('scroll', () => {
+    if (_modalOpen) window.scrollTo(0, _modalScrollY);
+  }, { passive: false });
+
+  // ESC закриває
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && _modalOpen) closeTracking();
+  });
+
+  // Персист скролу саме для цієї форми перед редіректом
+  (function initTrackingPersist() {
+    const form = document.getElementById('trackingForm');
+    if (!form) return;
+    form.addEventListener('submit', () => {
+      const y = (typeof window.__forceScrollY === 'number') ? window.__forceScrollY : (window.scrollY || 0);
+      sessionStorage.setItem('scrollY', String(y));
+    });
+  })();
+
+  // Відновлення після редіректу / bfcache
+  function restoreScrollFromSession() {
+    const saved = sessionStorage.getItem('scrollY');
+    if (saved) {
+      setTimeout(() => window.scrollTo(0, parseInt(saved, 10) || 0), 0);
+      sessionStorage.removeItem('scrollY');
+    }
+  }
+  window.addEventListener('DOMContentLoaded', restoreScrollFromSession);
+  window.addEventListener('pageshow', restoreScrollFromSession);
+</script>
+
+
+<script>
+  // Запам'ятовуємо scroll перед submit будь-якої форми (з урахуванням модалки)
+  document.querySelectorAll('form').forEach(f => {
+    f.addEventListener('submit', () => {
+      const y = (typeof window.__forceScrollY === 'number') ? window.__forceScrollY : (window.scrollY || 0);
+      sessionStorage.setItem('scrollY', String(y));
+    });
+  });
+</script>
+
+<script>
+  // Відновлюємо після редіректу
+  document.addEventListener('DOMContentLoaded', () => {
+    const saved = sessionStorage.getItem('scrollY');
+    if (saved) {
+      window.scrollTo({ top: parseInt(saved) });
+      sessionStorage.removeItem('scrollY');
+    }
+  });
+</script>
+<script>
+  function getDetailsUrl(lotId) {
+    // Якщо сторінка під /admin/... — додаємо /admin; інакше — без префікса
+    var isAdminScope = location.pathname.startsWith('/admin');
+    return (isAdminScope ? '/admin' : '') + '/lots/' + lotId + '/details';
+  }
+
+  async function loadLotDetails(lotId, btn) {
+    const container = document.getElementById('lot-details-' + lotId);
+    const detailsRow = document.querySelector('tr.details-row[data-lot-id="'+lotId+'"]');
+    const opened = detailsRow.style.display !== 'none';
+
+    if (opened && container.dataset.loaded === '1') {
+      detailsRow.style.display = 'none';
+      if (btn) { btn.classList.remove('is-open'); btn.setAttribute('aria-expanded', 'false'); btn.innerText = 'ℹ️ Деталі'; }
+      return;
+    }
+
+    if (container.dataset.loaded === '1') {
+      detailsRow.style.display = '';
+      if (btn) { btn.classList.add('is-open'); btn.setAttribute('aria-expanded', 'true'); btn.innerText = '⬆️ Сховати'; }
+      return;
+    }
+
+    detailsRow.style.display = '';
+    container.innerHTML = '<div style="padding:8px;color:#666;font-size:13px;">Завантаження…</div>';
+
+    try {
+      const res = await fetch(getDetailsUrl(lotId), {
+        method: 'GET',
+        headers: {
+          'Accept': 'text/html',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        credentials: 'same-origin' // 🔑 обовʼязково, щоб передати cookie сесії
+      });
+
+      
+      if (res.status === 401) {
+  // сесія втрачена — на логін і повертаємось назад
+  window.location.href = '/login?returnTo=' + encodeURIComponent(location.href);
+  return;
+}
+if (res.status === 403) {
+  // недостатньо прав — на універсальний фолбек
+  window.location.href = '/unauthorized?next=' + encodeURIComponent(location.href);
+  return;
+}
+
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+
+      const html = await res.text();
+
+      // Якщо випадково прийшла повна сторінка (login/unauthorized) — не вставляємо
+      if (/<html[^>]*>/i.test(html) && !/lot-details-card/.test(html)) {
+        throw new Error('unauthorized');
+      }
+
+      container.innerHTML = html;
+      container.dataset.loaded = '1';
+      if (btn) { btn.classList.add('is-open'); btn.setAttribute('aria-expanded', 'true'); btn.innerText = '⬆️ Сховати'; }
+    } catch (e) {
+      console.error('details load error:', e);
+      container.innerHTML = '<div style="color:#c00;padding:8px;">Не вдалося завантажити деталі (сесія/права або помилка рендеру).</div>';
+      if (btn) { btn.classList.remove('is-open'); btn.setAttribute('aria-expanded', 'false'); btn.innerText = 'ℹ️ Деталі'; }
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.details-btn');
+    if (!btn) return;
+    const lotId = btn.getAttribute('data-lot-id');
+    if (!lotId) return;
+    loadLotDetails(lotId, btn);
+  });
+</script>
+<%- include('../partials/footer') %>

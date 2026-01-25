@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <title>Nowy lot (magazyn) | BidLis</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    html,body{height:100%}
+    body{
+      margin:0;background:#f6f7f9;font-family:system-ui,Arial;padding:16px;
+      min-height:100svh; /* мобільні вьюпорти з урахуванням клавіатури */
+    }
+    .box{max-width:760px;margin:0 auto;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:18px;box-shadow:0 6px 20px rgba(0,0,0,.06)}
+    h1{font-size:20px;margin:0 0 12px}
+    label{display:block;font-weight:600;margin:12px 0 6px}
+    select,input,textarea{
+      width:100%;border:1px solid #d1d5db;border-radius:10px;padding:10px;font-size:16px; /* 16px, щоб iOS не зумів */
+      -webkit-text-size-adjust:100%;
+    }
+    textarea{min-height:70px;resize:vertical}
+    .row{display:flex;gap:12px}.row>div{flex:1}
+    .hint{font-size:12px;color:#6b7280}
+    .btn{padding:10px 14px;border:0;border-radius:10px;background:#F57600;color:#fff;font-weight:700;cursor:pointer}
+    .btn:hover{background:#d66500}
+    .btn-block{width:100%;margin-top:14px}
+    .err{color:#b00020;margin:8px 0}
+    video{width:100%;max-height:260px;background:#000;border-radius:8px;margin-top:6px}
+    .scan-row{display:flex;gap:10px;align-items:center}
+    .cam-wrap{border:1px dashed #cbd5e1;border-radius:10px;padding:10px;margin-top:6px}
+    .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .thumb{position:relative}
+    .thumb img{width:110px;height:110px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb}
+    .thumb button{position:absolute;top:4px;right:4px;border:0;border-radius:6px;background:#0008;color:#fff;padding:4px 6px;cursor:pointer}
+    .muted{font-size:12px;color:#6b7280}
+    
+    /* Розкладка саме для блоку розмірів — не чіпає інші .row */
+.row.row-dims{
+  flex-wrap: wrap;            /* дозволяємо перенос */
+}
+
+.row.row-dims > div{
+  flex: 1 1 200px;           /* базова ширина ~200px, далі тягнеться */
+  min-width: 0;              /* запобігає переповненню */
+}
+
+/* 2 колонки на середніх екранах */
+@media (max-width: 680px){
+  .row.row-dims > div{
+    flex: 1 1 calc(50% - 6px); /* 2 в ряд з урахуванням gap:12px */
+  }
+}
+
+/* 1 колонка на мобільних */
+@media (max-width: 420px){
+  .row.row-dims > div{
+    flex: 1 1 100%;
+  }
+}
+
+/* Підстраховка для number-полів, щоб не “вилазили” */
+.row.row-dims input[type="number"]{
+  width: 100%;
+  box-sizing: border-box;
+}
+  </style>
+
+</head>
+<body>
+  <div class="box">
+    <h1>Nowy lot — przyjęcie</h1>
+    <% if (error) { %><div class="err"><%= error %></div><% } %>
+
+    <form id="intakeForm" method="POST" action="/worker/intake/create" enctype="multipart/form-data">
+      <div class="row">
+        <div>
+          <label>Stan</label>
+          <select name="condition" required>
+            <option value="Jak nowy" selected>Jak nowy</option>
+            <option value="Super stan">Super stan</option>
+            <option value="Uszkodzone opakowanie">Uszkodzone opakowanie</option>
+            <option value="W ciężkim stanie">W ciężkim stanie</option>
+          </select>
+        </div>
+        <div>
+          <label>Kategoria</label>
+          <select name="category" required>
+            <option value="Inne">— wybierz —</option>
+            <option value="Zoologia">Zoologia</option>
+            <option value="Dom i ogród">Dom i ogród</option>
+            <option value="Meble">Meble</option>
+            <option value="Elektronika">Elektronika</option>
+            <option value="Dla dzieci">Dla dzieci</option>
+            <option value="Оgród i taras">Ogród i taras</option>
+            <option value="Uroda i pielęgnacja">Uroda i pielęgnacja</option>
+            <option value="Narzędzia i remont">Narzędzia i remont</option>
+            <option value="Zabawki">Zabawki</option>
+            <option value="Sport">Sport</option>
+            <option value="Zdrowie i dom">Zdrowie i dom</option>
+            <option value="Narzędzia">Narzędzia</option>
+            <option value="Odzież">Odzież</option>
+            <option value="Biuro">Biuro</option>
+            <option value="Telefony i akcesoria">Telefony i akcesoria</option>
+            <option value="Sztuka i rękodzieło">Sztuka i rękodzieło</option>
+            <option value="Przemysł">Przemysł</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Uwagi magazynu (komentarz do stanu)</label>
+      <textarea name="conditionNotes" placeholder="np. sprawdzono, brak śrubek, zarysowanie..."></textarea>
+      <label>Link do produktu (źródło)</label>
+      <input
+        type="url"
+        name="sourceLink"
+        placeholder="https://... (np. oficjalna strona, sklep, specyfikacja)"
+        inputmode="url"
+        maxlength="500"
+        pattern="https?://.+"
+      />
+      <div class="hint">Wklej wiarygodny link do produktu (np. producent, sklep, karta produktu).</div>
+      
+      <label>Miasto magazynu</label>
+      <input type="text" value="Warszawa" disabled>
+
+      <!-- FOTO -->
+<label>Zdjęcia (max 10)</label>
+<div class="cam-wrap">
+  <div class="row">
+    <button type="button" id="addPhoto" class="btn">Dodaj zdjęcie</button>
+    <button type="button" id="takeShot" class="btn" disabled>Zrób zdjęcie (0/10)</button>
+    <button type="button" id="clearShots" class="btn" disabled>Usuń wszystkie</button>
+  </div>
+
+  <!-- Action sheet: wybór źródła -->
+  <div id="pickerSheet" style="display:none;margin-top:8px">
+    <div class="row">
+      <button type="button" id="pickGallery" class="btn">Z mediateki</button>
+      <button type="button" id="pickCamera" class="btn">Z aparatu</button>
+    </div>
+  </div>
+
+  <!-- hidden inputs -->
+  <input type="file" id="fileGallery" accept="image/*" multiple style="display:none">
+  <input type="file" id="fileCamera" accept="image/*" capture="environment" multiple style="display:none">
+
+  <video id="camPreview" playsinline style="display:none;margin-top:8px"></video>
+
+  <!-- overlay для "Прийняти / Пересняти" після кадру -->
+  <div id="shotOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1000;align-items:center;justify-content:center;">
+    <div style="background:#fff;border-radius:12px;max-width:90vw;width:480px;padding:12px">
+      <img id="overlayImg" alt="preview" style="width:100%;height:auto;border-radius:8px;display:block">
+      <div class="row" style="margin-top:10px">
+        <button type="button" id="overlayAccept" class="btn" style="flex:1">Akceptuj</button>
+        <button type="button" id="overlayRetake" class="btn" style="flex:1;background:#6b7280">Powtórz</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="thumbs" id="thumbs"></div>
+
+  <!-- простий фолбек (не використовується напряму, лишив як резерв) -->
+  <div class="muted">Fallback: <input type="file" id="fileFallback" name="images" accept="image/*" multiple></div>
+</div>
+<!-- Штрих-код: сканер або ручний ввід (без додаткових кнопок) -->
+<label for="barcodeInput">Kod kreskowy</label>
+<div class="scan-row">
+  <input
+    id="barcodeInput"
+    name="barcode"
+    placeholder="Zeskanuj lub wpisz ręcznie"
+    autocomplete="off"
+    autocapitalize="off"
+    spellcheck="false"
+    inputmode="none"   <!-- у режимі сканера ховаємо клавіатуру -->
+    readonly           <!-- у режимі сканера блокуємо клавіатуру -->
+  >
+  <button type="button" id="toggleModeBtn" class="btn">Wprowadź ręcznie</button>
+  <button type="button" id="refocusBtn" class="btn">Ustaw fokus</button>
+</div>
+<div id="modeHint" class="hint">Tryb skanera: zeskanuj kod (skaner działa jak klawiatura).</div>
+
+<style>
+  .scan-row { display:flex; gap:8px; align-items:center; }
+  #barcodeInput.scanning { outline:2px solid #0a7; box-shadow:0 0 0 3px rgba(0,170,119,.2); }
+</style>
+
+
+
+<!-- 👉 Wymiary pudełka (opcjonalnie) -->
+<label>Wymiary pudełka (cm)</label>
+<div class="row row-dims">
+  <div>
+    <label class="muted">Długość</label>
+    <input type="number" name="packageLengthCm" min="0" max="300" step="0.1" placeholder="np. 40.0" inputmode="decimal">
+  </div>
+  <div>
+    <label class="muted">Szerokość</label>
+    <input type="number" name="packageWidthCm" min="0" max="300" step="0.1" placeholder="np. 30.0" inputmode="decimal">
+  </div>
+  <div>
+    <label class="muted">Wysokość</label>
+    <input type="number" name="packageHeightCm" min="0" max="300" step="0.1" placeholder="np. 20.0" inputmode="decimal">
+  </div>
+</div>
+<div class="hint">Opcjonalnie: podaj zewnętrzne wymiary pudełka w centymetrach (cm). Możesz wpisać tylko te, które znasz.</div>
+
+      <!-- Ячейка -->
+      <label>Komórka magazynowa</label>
+      <select name="binCode" id="binCode" required>
+            <% bins.forEach(b => { %>
+          <option value="<%= b.code %>"><%= b.code %> — wolne <%= (b.capacity - b.occupied) %>/<%= b.capacity %></option>
+        <% }) %>
+      </select>
+
+<button class="btn btn-block" type="submit">Zapisz nowy lot</button>
+</form>
+<script>
+  (() => {
+    // ========== ЗАГАЛЬНІ ЕЛЕМЕНТИ ==========
+    const form = document.getElementById('intakeForm');
+    if (!form) return;
+    const binSelect = document.getElementById('binCode');
+  
+   // ========== БЛОК ШТРИХ-КОДУ ==========
+const barcodeInput  = document.getElementById('barcodeInput');
+const toggleModeBtn = document.getElementById('toggleModeBtn');
+const refocusBtn    = document.getElementById('refocusBtn');
+const modeHint      = document.getElementById('modeHint');
+
+let mode = 'scan';
+let isScanning = false;
+let lastKeyTime = 0;
+let typingTimer = null;
+const SCAN_GAP_MS = 35;
+const SCAN_END_IDLE_MS = 60;
+const MAX_LEN = 80;
+
+function ensureFocus() {
+  if (!barcodeInput) return;
+  if (document.activeElement !== barcodeInput) {
+    barcodeInput.focus();
+  }
+}
+
+function enterScanMode() {
+  if (!barcodeInput) return;
+  mode = 'scan';
+  barcodeInput.readOnly = true;
+  barcodeInput.setAttribute('inputmode', 'none');
+  if (toggleModeBtn) toggleModeBtn.textContent = 'Wprowadź ręcznie';
+  if (modeHint) modeHint.textContent = 'Tryb skanera: zeskanuj kod (skaner działa jak klawiatura).';
+  ensureFocus();
+}
+
+function enterManualMode() {
+  if (!barcodeInput) return;
+  mode = 'manual';
+  barcodeInput.readOnly = false;
+  barcodeInput.setAttribute('inputmode', 'text');
+  if (toggleModeBtn) toggleModeBtn.textContent = 'Wróć do skanera';
+  if (modeHint) modeHint.textContent = 'Tryb ręczny: wpisz kod i zapisz cały lot przyciskiem poniżej.';
+  ensureFocus();
+  const v = barcodeInput.value || '';
+  requestAnimationFrame(() => {
+    try { barcodeInput.setSelectionRange(v.length, v.length); } catch {}
+  });
+}
+
+// Кнопки режимів
+if (toggleModeBtn) {
+  toggleModeBtn.addEventListener('click', () => {
+    if (mode === 'scan') {
+      enterManualMode();
+    } else {
+      enterScanMode();
+    }
+  });
+}
+
+if (refocusBtn) refocusBtn.addEventListener('click', ensureFocus);
+
+// Автофокус при завантаженні
+window.addEventListener('load', () => { enterScanMode(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ensureFocus(); });
+
+function sanitize(raw) {
+  if (raw == null) return '';
+  return String(raw).replace(/[\r\n\t]/g, '').trim();
+}
+
+// Потік від сканера
+document.addEventListener('keydown', (e) => {
+  if (!barcodeInput || mode !== 'scan') return;
+  const now = Date.now();
+  const delta = now - lastKeyTime;
+  lastKeyTime = now;
+
+  if (delta < SCAN_GAP_MS) {
+    isScanning = true;
+    barcodeInput.classList.add('scanning');
+  }
+
+  if (isScanning && (e.key === 'Enter' || e.key === 'Tab')) {
+    e.preventDefault();
+    finalizeScan();
+    return;
+  }
+
+  if (typingTimer) clearTimeout(typingTimer);
+  typingTimer = setTimeout(() => {
+    if (isScanning) finalizeScan();
+  }, SCAN_END_IDLE_MS);
+}, true);
+
+function finalizeScan() {
+  isScanning = false;
+  if (!barcodeInput) return;
+  barcodeInput.classList.remove('scanning');
+  const clean = sanitize(barcodeInput.value);
+  barcodeInput.value = clean.length > MAX_LEN ? clean.slice(0, MAX_LEN) : clean;
+  ensureFocus();
+}
+
+// Enter у ручному режимі не сабмітить форму
+if (barcodeInput) {
+  barcodeInput.addEventListener('keydown', (e) => {
+    if (mode !== 'manual') return;
+    if (e.key === 'Enter') e.preventDefault();
+  });
+}
+  
+    form.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target !== barcodeInput) e.preventDefault();
+    });
+  
+    binSelect?.addEventListener('focus', () => { if (mode === 'scan' && isScanning) ensureFocus(); });
+  
+    // ========== БЛОК ФОТО ==========
+    const MAX_SHOTS    = 10;
+    const addPhotoBtn   = document.getElementById('addPhoto');
+    const pickerSheet   = document.getElementById('pickerSheet');
+    const pickGallery   = document.getElementById('pickGallery');
+    const pickCamera    = document.getElementById('pickCamera');
+    const fileGallery   = document.getElementById('fileGallery');
+  const fileCamera    = document.getElementById('fileCamera');
+  const fileFallback  = document.getElementById('fileFallback');
+
+  const openCamBtn    = document.getElementById('openCam');
+  const takeShotBtn   = document.getElementById('takeShot');
+  const clearShotsBtn = document.getElementById('clearShots');
+  const camVideo      = document.getElementById('camPreview');
+
+  const shotOverlay   = document.getElementById('shotOverlay');
+  const overlayImg    = document.getElementById('overlayImg');
+  const overlayAccept = document.getElementById('overlayAccept');
+  const overlayRetake = document.getElementById('overlayRetake');
+
+  const thumbs        = document.getElementById('thumbs');
+
+  let imagesQueue = [];
+  let camStream = null;
+  let pendingCanvasBlob = null;
+
+  function updateButtons(){
+    if (takeShotBtn) {
+      takeShotBtn.textContent = `Zrób zdjęcie (${imagesQueue.length}/${MAX_SHOTS})`;
+      takeShotBtn.disabled = !camStream || imagesQueue.length >= MAX_SHOTS;
+    }
+    if (clearShotsBtn) {
+      clearShotsBtn.disabled = imagesQueue.length === 0;
+    }
+  }
+
+  function renderThumbs(){
+    if (!thumbs) return;
+    thumbs.innerHTML = '';
+    imagesQueue.forEach((it, i) => {
+      const d = document.createElement('div');
+      d.className = 'thumb';
+      d.innerHTML = `<img src="${it.url}" alt="shot ${i}"><button type="button" data-i="${i}">×</button>`;
+      thumbs.appendChild(d);
+    });
+  }
+
+  function pushFileList(files){
+    for (const f of files){
+      if (imagesQueue.length >= MAX_SHOTS) break;
+      if (!/^image\//.test(f.type)) continue;
+      const url = URL.createObjectURL(f);
+      imagesQueue.push({ kind:'file', data:f, url });
+    }
+    renderThumbs(); updateButtons();
+  }
+
+  function revokeAll(){
+    imagesQueue.forEach(it => { try { URL.revokeObjectURL(it.url); } catch{} });
+  }
+
+  if (addPhotoBtn && pickerSheet) {
+    addPhotoBtn.addEventListener('click', () => {
+      pickerSheet.style.display = (pickerSheet.style.display === 'none' || !pickerSheet.style.display) ? 'block' : 'none';
+    });
+  }
+  if (pickGallery && fileGallery) pickGallery.addEventListener('click', () => fileGallery.click());
+  if (pickCamera  && fileCamera)  pickCamera.addEventListener('click',  () => fileCamera.click());
+
+  if (fileGallery) {
+    fileGallery.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length){
+        pushFileList(e.target.files);
+        e.target.value = '';
+      }
+    });
+  }
+  if (fileCamera) {
+    fileCamera.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length){
+        pushFileList(e.target.files);
+        e.target.value = '';
+      }
+    });
+  }
+
+  async function openCam(){
+    try{
+      const gum = navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+      if(!gum) throw new Error('getUserMedia unsupported');
+      camStream = await gum.call(navigator.mediaDevices, {
+        video: { facingMode: { ideal:'environment' } }, audio:false
+      });
+      if (camVideo) {
+        camVideo.srcObject = camStream;
+        camVideo.style.display='block';
+        await camVideo.play();
+      }
+      updateButtons();
+    }catch(e){
+      alert('Kamera niedostępna: ' + (e.message || e));
+    }
+  }
+
+  async function canvasFromVideo(){
+    if (!camVideo) return null;
+    const w = camVideo.videoWidth, h = camVideo.videoHeight;
+    if (!w || !h) return null;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(camVideo, 0, 0, w, h);
+    return c;
+  }
+
+  async function makePreviewShot(){
+    const c = await canvasFromVideo(); if (!c) return;
+    if (overlayImg) overlayImg.src = c.toDataURL('image/jpeg', 0.9);
+    pendingCanvasBlob = await new Promise(r => c.toBlob(b => r(b), 'image/jpeg', 0.9));
+    if (shotOverlay) shotOverlay.style.display = 'flex';
+  }
+
+  if (openCamBtn)    openCamBtn.addEventListener('click', openCam);
+  if (takeShotBtn)   takeShotBtn.addEventListener('click', makePreviewShot);
+  if (overlayAccept) overlayAccept.addEventListener('click', () => {
+    if (pendingCanvasBlob && imagesQueue.length < MAX_SHOTS){
+      const url = URL.createObjectURL(pendingCanvasBlob);
+      imagesQueue.push({ kind:'blob', data: pendingCanvasBlob, url });
+      renderThumbs(); updateButtons();
+      pendingCanvasBlob = null;
+    }
+    if (shotOverlay) shotOverlay.style.display = 'none';
+  });
+  if (overlayRetake) overlayRetake.addEventListener('click', () => {
+    pendingCanvasBlob = null;
+    if (shotOverlay) shotOverlay.style.display = 'none';
+  });
+
+  if (clearShotsBtn) {
+    clearShotsBtn.addEventListener('click', ()=>{
+      revokeAll();
+      imagesQueue = [];
+      renderThumbs(); updateButtons();
+    });
+  }
+
+  if (thumbs) {
+    thumbs.addEventListener('click', (e)=>{
+      if(e.target.tagName === 'BUTTON'){
+        const i = +e.target.dataset.i;
+        try { URL.revokeObjectURL(imagesQueue[i].url); } catch {}
+        imagesQueue.splice(i,1);
+        renderThumbs(); updateButtons();
+      }
+    });
+  }
+
+  form.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const fd = new FormData(form);
+
+    imagesQueue.forEach((it, i) => {
+      const name = `shot_${Date.now()}_${i}.jpg`;
+      fd.append('images', it.data, name);
+    });
+
+    if (fileFallback && fileFallback.files) {
+      Array.from(fileFallback.files).forEach(f => fd.append('images', f, f.name));
+    }
+
+    const res = await fetch(form.action, { method:'POST', body: fd });
+    if(res.ok) location.href='/worker/intake';
+    else {
+      const html = await res.text();
+      document.open(); document.write(html); document.close();
+    }
+  });
+
+  window.addEventListener('beforeunload', ()=>{
+    if(camStream){ try { camStream.getTracks().forEach(t=>t.stop()); } catch{} }
+  });
+
+  updateButtons();
+})();
+</script>
+
+</body>
+</html>

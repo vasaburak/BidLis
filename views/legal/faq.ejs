@@ -1,0 +1,152 @@
+<%- include('../partials/header') %>
+
+<main class="container legal-page">
+  <h1>FAQ – Najczęstsze pytania</h1>
+  <p class="legal-updated">Ostatnia aktualizacja: <%= (now||new Date()).toLocaleDateString('pl-PL') %></p>
+
+  <!-- Szybka nawigacja -->
+  <nav class="faq-toc">
+    <a href="#stany">Stany towarów</a>
+    <a href="#aukcje">Zasady aukcji</a>
+    <a href="#proxy">Proxy-bidding (automatyczne przebijanie)</a>
+    <a href="#antysniping">Anty-sniping / wydłużanie czasu</a>
+    <a href="#platnosci">Płatności i terminy</a>
+    <a href="#zadluzenia">Zadłużenia / dług</a>
+    <a href="#saldo">Saldo konta</a>
+    <a href="#wysylka">Wysyłka i odbiór</a>
+    <a href="#zwroty">Zwroty i reklamacje</a>
+    <a href="#faktury">Faktury i podatki</a>
+    <a href="#odpowiedzialnosc">Odpowiedzialność i zdjęcia</a>
+    <a href="#kontakt">Kontakt</a>
+  </nav>
+
+  <section id="stany">
+    <h2>1. Jakie są stany towarów?</h2>
+    <p>Sprzedawcą wszystkich ofert jest <b>BidLis sp. z o.o.</b>. Towary mogą występować w różnych kategoriach stanu. Stan oraz znane wady/niekompletność zawsze opisujemy w ofercie:</p>
+    <ul>
+      <li><b>Nowy (N):</b> produkt fabrycznie nowy; opakowanie może mieć drobne ślady transportu bez wpływu na produkt.</li>
+      <li><b>Jak nowy (JN):</b> zwrot konsumencki; pełna sprawność deklarowana; możliwe ślady otwarcia opakowania.</li>
+      <li><b>Powystawowy (PW):</b> ślady ekspozycji/ryski; sprawność wg opisu, kompletność wg opisu.</li>
+      <li><b>Opakowanie uszkodzone/otwarte (OU):</b> produkt sprawny; uszkodzenia dotyczą głównie opakowania.</li>
+      <li><b>Używany (U):</b> ślady użytkowania; sprawność i kompletność wg opisu.</li>
+      <li><b>Uszkodzony / niesprawny / na części (D/ND/NC):</b> sprzedaż „w stanie istniejącym”; ujawnione wady i brak kompletności są elementem oferty.</li>
+    </ul>
+    <p><b>Uwaga:</b> Ujawnione w opisie wady/cechy nie stanowią niezgodności towaru z umową (w zakresie dozwolonym prawem). Nazwy i znaki towarowe marek służą wyłącznie identyfikacji; użycie nie oznacza powiązania ani sponsorowania.</p>
+  </section>
+
+  <section id="aukcje">
+    <h2>2. Jak działają aukcje?</h2>
+    <ul>
+      <li>Aukcja kończy się o czasie wskazanym na stronie (patrz też anty-sniping poniżej).</li>
+      <li>Wygrywa najwyższa ważna oferta złożona przed końcem aukcji.</li>
+      <li>Zakazane są oferty testowe i działania zakłócające przebieg aukcji; konta mogą zostać zablokowane.</li>
+    </ul>
+  </section>
+
+  <section id="proxy">
+    <h2>3. Czym jest proxy-bidding (automatyczne przebijanie)?</h2>
+    <p>Ustawiasz swój <b>maksymalny</b> limit. System automatycznie przebija innych minimalnym krokiem tylko do Twojego limitu. Jeśli nikt nie licytuje wyżej – zapłacisz bieżącą cenę, a nie od razu swój maks.</p>
+  </section>
+
+  <section id="antysniping">
+    <h2>4. Anty-sniping / wydłużanie czasu</h2>
+    <p>Jeśli oferta padnie tuż przed końcem, system może wydłużyć czas o dodatkowe sekundy, aby każdy miał możliwość reakcji.
+      Domyślnie: <b><%= (settings?.antiSnipeSeconds ?? 30) %> s</b> od ostatniej oferty (jeśli funkcja jest aktywna dla danej aukcji – patrz opis).</p>
+  </section>
+
+  <section id="platnosci">
+    <h2>5. Płatności i terminy</h2>
+    <ul>
+      <li>Na zapłatę za wygraną aukcję jest <b><%= (settings?.paymentDaysToPay ?? 5) %> dni</b> kalendarzowych od zakończenia.</li>
+      <li>Dostępne metody: przelew online (Przelewy24), BLIK/karta, PayPal, inne wskazane w ofercie.</li>
+      <li><b>Saldo konta</b> to depozyt w serwisie – nie jest standardową płatnością za towar (chyba że opis aukcji przewiduje inaczej).</li>
+    </ul>
+  </section>
+
+  <section id="zadluzenia">
+    <h2>6. Co jeśli nie zapłacę w terminie?</h2>
+    <ul>
+      <li>Brak płatności w terminie może skutkować naliczeniem <b>opłaty umownej <%= Math.round((settings?.penaltyRate ?? 0.30)*100) %>%</b> wartości wygrywającej oferty (szczegóły w Regulaminie).</li>
+      <li>Dług może być <b>potrącany z salda</b>. <b>Wypłaty środków</b> są zablokowane, gdy istnieją aktywne zadłużenia.</li>
+      <li>Po uregulowaniu zadłużenia status konta jest odblokowywany zgodnie z Regulaminem.</li>
+    </ul>
+  </section>
+
+  <section id="saldo">
+    <h2>7. Saldo konta</h2>
+    <ul>
+      <li>Saldo służy do zabezpieczenia licytacji i rozliczeń w serwisie.</li>
+      <li>Może zostać automatycznie użyte do <b>spłaty długu</b>.</li>
+      <li>Środki można wypłacić w dowolnym momencie, o ile <b>nie ma aktywnych zadłużeń</b>.</li>
+    </ul>
+  </section>
+
+  <section id="wysylka">
+    <h2>8. Wysyłka i odbiór</h2>
+    <ul>
+      <li>Metody i koszty dostawy podajemy w ofercie; możliwy odbiór osobisty, jeśli wskazano.</li>
+      <li>Przy odbiorze prosimy o sprawdzenie zawartości. Uszkodzenie przesyłki prosimy odnotować w protokole przewoźnika.</li>
+    </ul>
+  </section>
+
+  <section id="zwroty">
+    <h2>9. Zwroty i reklamacje</h2>
+    <ul>
+      <li>Konsument ma 14 dni na odstąpienie (ustawowe wyjątki obowiązują).</li>
+      <li>Dla towarów używanych/odnowionych okres odpowiedzialności za niezgodność może być <b>skrócony do 12 miesięcy</b>, jeśli wskazano to w opisie oferty (o ile prawo na to pozwala).</li>
+      <li>W ofertach „uszkodzony/niesprawny/na części” – <b>ujawnione wady</b> nie stanowią niezgodności; reklamacje dotyczą wyłącznie wad nieujawnionych lub rozbieżności względem opisu.</li>
+    </ul>
+    <p>Szczegóły: <a href="/zwroty">Zwroty i reklamacje</a> oraz <a href="/regulamin">Regulamin</a>.</p>
+  </section>
+
+  <section id="faktury">
+    <h2>10. Faktury i podatki</h2>
+    <ul>
+      <li>Fakturę wystawia <b>BidLis sp. z o.o.</b> jako sprzedawca.</li>
+      <li>W przypadku towarów używanych możliwe są szczególne procedury (np. marża) – informacja na fakturze.</li>
+    </ul>
+  </section>
+
+  <section id="odpowiedzialnosc">
+    <h2>11. Odpowiedzialność i zdjęcia</h2>
+    <ul>
+      <li>Zdjęcia mogą być poglądowe; decydujący jest opis oferty oraz wskazana kategoria stanu.</li>
+      <li>W najszerszym zakresie dopuszczalnym prawem nie odpowiadamy za szkody pośrednie/utracone korzyści; łączna odpowiedzialność ograniczona do uiszczonych na naszą rzecz opłat (nie narusza praw konsumenta).</li>
+    </ul>
+  </section>
+
+  <section id="kontakt">
+    <h2>12. Kontakt</h2>
+    <p>Wsparcie: <a href="mailto:<%= settings?.supportEmail || 'kontakt@bidlis.pl' %>"><%= settings?.supportEmail || 'kontakt@bidlis.pl' %></a>.  
+    Adres do zwrotów/reklamacji: <%= settings?.returnsAddress || 'Adres wskazany w potwierdzeniu zamówienia' %>.</p>
+  </section>
+</main>
+
+<!-- Podstawowe style strony FAQ -->
+<style>
+  .legal-page{max-width:980px;margin:20px auto;padding:0 16px}
+  .legal-page h1{color:#003366;margin-bottom:6px}
+  .legal-updated{color:#6b7280;font-size:13px;margin-bottom:18px}
+  .faq-toc{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 24px}
+  .faq-toc a{background:#eef2ff;border:1px solid #e5e7eb;border-radius:999px;padding:6px 10px;font-size:13px;color:#003366;text-decoration:none}
+  .faq-toc a:hover{filter:brightness(0.98)}
+  .legal-page h2{margin-top:22px;color:#111827}
+  .legal-page p,.legal-page li{color:#111827}
+</style>
+
+<!-- SEO: struktura FAQPage -->
+<script type="application/ld+json">
+{
+  "@context":"https://schema.org",
+  "@type":"FAQPage",
+  "mainEntity":[
+    {"@type":"Question","name":"Jakie są stany towarów?","acceptedAnswer":{"@type":"Answer","text":"Nowy, jak nowy (zwrot), powystawowy, opakowanie uszkodzone, używany, uszkodzony/niesprawny/na części — stan i wady podajemy w ofercie."}},
+    {"@type":"Question","name":"Co to jest proxy-bidding?","acceptedAnswer":{"@type":"Answer","text":"Ustawiasz maksymalny limit, a system przebija minimalnie do tego limitu."}},
+    {"@type":"Question","name":"Czy czas aukcji się wydłuża na końcu?","acceptedAnswer":{"@type":"Answer","text":"Tak, możliwy mechanizm anty-sniping (np. 30 s od ostatniej oferty) — patrz opis aukcji."}},
+    {"@type":"Question","name":"Ile mam czasu na płatność?","acceptedAnswer":{"@type":"Answer","text":"Zwykle 5 dni od zakończenia aukcji (zgodnie z Regulaminem)."}},
+    {"@type":"Question","name":"Co jeśli nie zapłacę?","acceptedAnswer":{"@type":"Answer","text":"Może zostać naliczona opłata umowna (np. 30%); dług może być potrącany z salda, wypłaty są zablokowane do czasu spłaty."}}
+  ]
+}
+</script>
+
+<%- include('../partials/footer') %>

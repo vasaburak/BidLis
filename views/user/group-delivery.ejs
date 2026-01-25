@@ -1,0 +1,725 @@
+<%- include('../partials/header') %>
+
+<div class="gd-container">
+  <div class="container" style="max-width: 800px; margin: 0 auto; padding: 20px;">
+    <h2 style="text-align: center; margin-bottom: 30px; color: #003366;">📦 Wybierz wspólny sposób dostawy</h2>
+
+    <form id="groupDeliveryForm" action="/group-delivery/summary" method="POST" novalidate>
+     <!-- 🔹 Вибór способу доставки -->
+      <div style="margin-bottom: 20px;">
+        <label for="pickupOption" style="font-weight: bold; color: #003366;">Sposób odbioru:</label>
+        <select name="deliveryMethod" id="pickupOption" onchange="toggleCourierFields()" required>
+          <option value="">-- Wybierz --</option>
+          <option value="pickup">🏬 Odbiór osobisty</option>
+          <option value="courier">🚚 Kurier</option>
+        </select>
+      </div>
+
+      <!-- 🔹 Pickup -->
+      <div id="pickupFields" style="display:none; margin-top:20px;">
+        <label for="pickupName">👤 Imię i nazwisko osoby odbierającej: <span style="color:red">*</span></label>
+        <input
+          type="text"
+          id="pickupName"
+          name="pickupName"
+          class="form-control"
+          placeholder="np. Jan Kowalski"
+          minlength="5"
+          maxlength="60"
+          pattern="^([A-Za-zÀ-ÖØ-öø-ÿĄąĆćĘęŁłŃńÓóŚśŹźŻż]{2,})(\s+)([A-Za-zÀ-ÖØ-öø-ÿĄąĆćĘęŁłŃńÓóŚśŹźŻż\-']{2,})(?:\s+[A-Za-zÀ-ÖØ-öø-ÿĄąĆćĘęŁłŃńÓóŚśŹźŻż\-']{2,})*$"
+          title="Podaj co najmniej dwa oddzielne słowa: imię i nazwisko (dozwolone: myślnik, apostrof)."
+          autocomplete="name"
+          autocapitalize="words"
+          spellcheck="false"
+        />
+      </div>
+
+      <!-- 🔹 Courier -->
+      <div id="courierFields" style="display:none; margin-top:20px;">
+        <label for="fullName">👤 Imię i nazwisko: <span style="color:red">*</span></label>
+        <input
+          type="text"
+          id="fullName"
+          name="fullName"
+          class="form-control"
+          placeholder="np. Anna Nowak"
+          minlength="5"
+          maxlength="60"
+          pattern="^([A-Za-zÀ-ÖØ-öø-ÿĄąĆćĘęŁłŃńÓóŚśŹźŻż]{2,})(\s+)([A-Za-zÀ-ÖØ-öø-ÿĄąĆćĘęŁłŃńÓóŚśŹźŻż\-']{2,})(?:\s+[A-Za-zÀ-ÖØ-öø-ÿĄąĆćĘęŁłŃńÓóŚśŹźŻż\-']{2,})*$"
+          title="Podaj co najmniej dwa oddzielne słowa: imię i nazwisko (dozwolone: myślnik, apostrof)."
+          autocomplete="name"
+          autocapitalize="words"
+          spellcheck="false"
+        />
+
+        <label for="address">🏠 Adres (ulica i numer): <span style="color:red">*</span></label>
+        <input
+          type="text"
+          id="address"
+          name="address"
+          class="form-control"
+          placeholder="np. ul. Marszałkowska 99/12"
+          minlength="5"
+          maxlength="120"
+          pattern="^[A-Za-z0-9À-ÖØ-öø-ÿĄąĆćĘęŁłŃńÓóŚśŹźŻż\.\- '\s/]{5,120}$"
+          title="Podaj nazwę ulicy wraz z numerem domu/mieszkania."
+          autocomplete="street-address"
+          spellcheck="false"
+        />
+
+        <label for="city">🏙️ Miasto (miejscowość): <span style="color:red">*</span></label>
+        <input
+          type="text"
+          id="city"
+          name="city"
+          class="form-control"
+          placeholder="np. Warszawa"
+          minlength="2"
+          maxlength="60"
+          pattern="^[A-Za-zÀ-ÖØ-öø-ÿĄąĆćĘęŁłŃńÓóŚśŹźŻż\-\s]{2,60}$"
+          title="Nazwa miasta literami; dozwolone spacje i myślnik."
+          autocomplete="address-level2"
+          autocapitalize="words"
+        />
+
+        <label for="entryCode">Kod do domofonu / bramy / klatki:</label>
+        <input
+          type="text"
+          id="entryCode"
+          name="entryCode"
+          class="form-control"
+          placeholder="np. *12# lub 1234"
+          maxlength="10"
+          pattern="^[A-Za-z0-9\*\#\-]{1,10}$"
+          title="Litery/cyfry oraz znaki *, #, -; maks. 10 znaków."
+          spellcheck="false"
+          autocomplete="off"
+        />
+
+        <label for="apt">Apt:</label>
+        <input
+          type="text"
+          id="apt"
+          name="apt"
+          class="form-control"
+          placeholder="np. 12A"
+          maxlength="10"
+          pattern="^[A-Za-z0-9\-\/]{1,10}$"
+          title="Numer mieszkania/bloku; cyfry/litery, / lub -."
+          autocomplete="address-line2"
+          spellcheck="false"
+        />
+
+        <label for="postalCode">📮 Kod pocztowy: <span style="color:red">*</span></label>
+        <input
+          type="text"
+          id="postalCode"
+          name="postalCode"
+          class="form-control"
+          value="<%= typeof postalCode !== 'undefined' ? postalCode : '' %>"
+          placeholder="np. 00-950 lub 00950"
+          title="Podaj kod pocztowy."
+          autocomplete="postal-code"
+          maxlength="12"
+          required
+        />
+
+        <label for="notes">📝 Uwagi do dostawy:</label>
+        <input
+          type="text"
+          id="notes"
+          name="notes"
+          class="form-control"
+          placeholder="np. Kurier może zadzwonić 10 min wcześniej"
+          maxlength="200"
+          autocomplete="off"
+        />
+
+        <label for="shippingService">🚚 Firma kurierska: <span style="color:red">*</span></label>
+        <select
+          name="shippingService"
+          id="shippingService"
+          onchange="updateDeliveryPrice()"
+          class="form-control"
+          title="Wybierz firmę kurierską.">
+          <option value="">-- Wybierz --</option>
+          <option value="InPost" data-price="14.99">InPost – 14.99 zł</option>
+          <option value="DPD" data-price="19.99">DPD – 19.99 zł</option>
+          <option value="GLS" data-price="17.49">GLS – 17.49 zł</option>
+          <option value="BidLisExpress" data-price="20.00">BidLis Express – Warszawa (20 zł, następnego dnia)</option>
+        </select>
+
+        <input type="hidden" name="deliveryPrice" id="deliveryPrice" />
+        <p id="priceDisplay" class="note"></p>
+      </div>
+
+      <!-- 🔹 Лоти -->
+      <div class="lots-list" style="margin-top: 30px;">
+        <% if (lots.length === 0) { %>
+          <p style="text-align: center; color: #666;">Nie masz żadnych wygranych aukcji do wspólnej dostawy.</p>
+        <% } else { %>
+          <p style="text-align: center; font-weight: 500; color: #333;">Zaznacz aukcje, które chcesz połączyć w jednej dostawie:</p>
+          <% lots.forEach(lot => { %>
+            <label class="lot-checkbox" style="border: 1px solid #ccc; padding: 12px 14px; margin: 12px 0; border-radius: 8px; display: flex; align-items: center; background: #f9f9f9; cursor: pointer;">
+              <input type="checkbox" name="selectedLots[]" value="<%= lot._id %>">
+              <img src="<%= lot.images[0] || '/img/placeholder.png' %>" alt="Zdjęcie" style="width: 70px; height: 70px; object-fit: cover; margin-right: 14px; border-radius: 4px;">
+              <div>
+                <div style="font-weight: bold; color: #003366;"><%= lot.title %></div>
+                <div style="color: #444;">Cena: <strong><%= lot.currentPrice %> zł</strong></div>
+              </div>
+            </label>
+          <% }) %>
+        <% } %>
+      </div>
+
+      <!-- 🔹 Кнопка -->
+      <div style="text-align: center; margin-top: 30px;">
+        <button type="submit" class="btn btn-success" style="padding: 12px 28px; font-size: 16px; background-color: #28a745; color: white; border: none; border-radius: 6px; cursor: pointer;">
+          ➕ Kontynuuj z wybraną dostawą
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+  (() => {
+    // ===== Cache DOM =====
+    const form          = document.getElementById('groupDeliveryForm');
+    if (!form) return;
+  
+    const methodSel     = document.getElementById('pickupOption');   // '' | 'pickup' | 'courier'
+    const pickupFields  = document.getElementById('pickupFields');
+    const courierFields = document.getElementById('courierFields');
+  
+    const pickupName    = document.getElementById('pickupName');
+    const fullName      = document.getElementById('fullName');
+    const address       = document.getElementById('address');
+    const city          = document.getElementById('city');
+    const postalCode    = document.getElementById('postalCode');
+    const shippingSel   = document.getElementById('shippingService');
+  
+    const priceEl       = document.getElementById('priceDisplay');
+    const priceHidden   = document.getElementById('deliveryPrice');
+  
+    const lotsBox       = document.querySelector('.lots-list');
+  
+    // ===== Helpers =====
+    function headerOffset(){
+      const h = document.querySelector('[data-header], .site-header, .header, .main-header');
+      return h ? h.getBoundingClientRect().height : 0;
+    }
+    function scrollToEl(el){
+      const y = el.getBoundingClientRect().top + window.pageYOffset - headerOffset() - 12;
+      window.scrollTo({ top: Math.max(0,y), behavior:'smooth' });
+      // дати прокрутці завершитись, потім сфокусуватись
+      setTimeout(() => { try{ el.focus({ preventScroll:true }); } catch(_){ el.focus(); } }, 240);
+    }
+    function clearError(scope){
+      (scope || document).querySelectorAll('.field-error').forEach(n => n.remove());
+      (scope || document).querySelectorAll('.input-error').forEach(n => n.classList.remove('input-error'));
+    }
+    function showFieldError(el, message, ms=8000){
+      if (!el) return;
+      // прибираємо попереднє повідомлення поряд
+      if (el.nextElementSibling && el.nextElementSibling.classList?.contains('field-error')) {
+        el.nextElementSibling.remove();
+      }
+      el.classList.add('input-error');
+      el.setAttribute('aria-invalid','true');
+  
+      const box = document.createElement('div');
+      box.className = 'field-error';
+      box.textContent = message || 'Wprowadź poprawną wartość.';
+      el.insertAdjacentElement('afterend', box);
+  
+      scrollToEl(el);
+  
+      const cleanup = () => { box.remove(); el.classList.remove('input-error'); el.removeAttribute('aria-invalid'); };
+      const t = setTimeout(cleanup, ms);
+      ['input','change'].forEach(ev => el.addEventListener(ev, () => { clearTimeout(t); cleanup(); }, { once:true }));
+    }
+    function showBlockError(container, message, ms=8000){
+      if (!container) return alert(message);
+      clearError(container);
+      const box = document.createElement('div');
+      box.className = 'field-error';
+      box.textContent = message;
+      container.prepend(box);
+      scrollToEl(container);
+      setTimeout(() => { box.remove(); }, ms);
+    }
+    function showToast(message, ms = 8000){
+      const old = document.querySelector('.error-toast');
+      if (old) old.remove();
+      const n = document.createElement('div');
+      n.className = 'error-toast';
+      // інлайн-стиль, щоб не залежати від CSS
+      n.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:9999;background:#ffe9e7;color:#b00020;padding:10px 14px;border:1px solid #f5c2c0;border-radius:8px;font-weight:600;max-width:min(92vw,720px);text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.12);';
+      n.textContent = message;
+      document.body.appendChild(n);
+      setTimeout(() => { if (n.parentNode) n.remove(); }, ms);
+    }
+    function attachLiveValidation(selector){
+      document.querySelectorAll(selector).forEach(el => {
+        const clear = () => {
+          if (!el.checkValidity || el.checkValidity()) {
+            el.classList.remove('input-error');
+            if (el.nextElementSibling && el.nextElementSibling.classList?.contains('field-error')) {
+              el.nextElementSibling.remove();
+            }
+          }
+        };
+        el.addEventListener('input', clear);
+        el.addEventListener('change', clear);
+      });
+    }
+  
+    // ===== Live hints (підказки у процесі вводу) =====
+    const nameRegex = /^([A-Za-zÀ-ÖØ-öø-ÿĄąĆćĘęŁłŃńÓóŚśŹźŻż]{2,})(\s+)([A-Za-zÀ-ÖØ-öø-ÿĄąĆćĘęŁłŃńÓóŚśŹźŻż\-']{2,})(?:\s+[A-Za-zÀ-ÖØ-öø-ÿĄąĆćĘęŁłŃńÓóŚśŹźŻż\-']{2,})*$/;
+    [fullName, pickupName].forEach(el => {
+      if (!el) return;
+      el.addEventListener('input', () => {
+        const v = el.value.trim();
+        el.setCustomValidity(v && !nameRegex.test(v) ? "Podaj imię i nazwisko w dwóch słowach (dozwolone: myślnik/apostrof)." : "");
+      });
+    });
+    if (address) {
+      address.addEventListener('input', () => {
+        const v = address.value.trim();
+        address.setCustomValidity(v && !/\d/.test(v) ? "Dodaj numer domu/mieszkania (np. 99 lub 99/12)." : "");
+      });
+    }
+  
+    // ===== Sections & required =====
+    function toggleCourierFields(){
+      const mode = methodSel ? methodSel.value : '';
+      pickupFields.style.display  = (mode === 'pickup')  ? 'block' : 'none';
+      courierFields.style.display = (mode === 'courier') ? 'block' : 'none';
+  
+      // required тільки на видимих
+      [pickupName, fullName, address, city, postalCode, shippingSel].forEach(el => el && (el.required = false));
+      if (mode === 'pickup') {
+        if (pickupName) pickupName.required = true;
+      } else if (mode === 'courier') {
+        [fullName, address, city, postalCode, shippingSel].forEach(el => el && (el.required = true));
+      }
+  
+      clearError(pickupFields);
+      clearError(courierFields);
+    }
+  
+    // ===== Price =====
+    function updateDeliveryPrice(){
+      if (!shippingSel) return;
+      const opt   = shippingSel.options[shippingSel.selectedIndex];
+      const price = opt && opt.dataset.price ? Number(opt.dataset.price) : 0;
+      if (priceHidden) priceHidden.value = price ? price.toFixed(2) : '';
+      if (priceEl)     priceEl.textContent = price ? `Koszt dostawy: ${price.toFixed(2)} zł` : '';
+    }
+    // Експортуємо, бо використовується в HTML
+    window.toggleCourierFields = toggleCourierFields;
+    window.updateDeliveryPrice = updateDeliveryPrice;
+  
+    // ===== Submit з керованою валідацією =====
+    form.addEventListener('submit', (e) => {
+      toggleCourierFields(); // оновити required перед перевіркою
+      clearError();          // скинути старі помилки
+  
+      // 1) вибрані лоти
+      const checkedLots = form.querySelectorAll('input[name="selectedLots[]"]:checked');
+      if (!checkedLots.length) {
+        e.preventDefault();
+        const msg = "⚠️ Zaznacz przynajmniej jedną aukcję do wspólnej dostawy.";
+        showBlockError(lotsBox, msg);
+        showToast(msg);
+        return;
+      }
+  
+      // 2) спосіб доставки
+      const mode = methodSel ? methodSel.value : '';
+      if (!mode) {
+        e.preventDefault();
+        const msg = "Wybierz sposób odbioru.";
+        showFieldError(methodSel, msg);
+        showToast(msg);
+        return;
+      }
+  
+      // 3) перше невалідне поле за нативними правилами (UI вимкнений, але валідність працює)
+      const firstInvalid = form.querySelector(':invalid');
+      if (firstInvalid) {
+        e.preventDefault();
+        const msg = firstInvalid.title || firstInvalid.validationMessage || "Wprowadź poprawną wartość.";
+        showFieldError(firstInvalid, msg);
+        showToast(msg);
+        return;
+      }
+  
+      // 4) додаткова перевірка по секціях (на випадок старих браузерів)
+      if (mode === 'courier') {
+        const order = [fullName, address, city, postalCode, shippingSel];
+        for (const el of order) {
+          if (!el) continue;
+          const ok = el.tagName === 'SELECT' ? (el.value !== '') : (el.checkValidity ? el.checkValidity() : !!el.value);
+          if (!ok) {
+            e.preventDefault();
+            const msg = el.title || "Wprowadź poprawną wartość.";
+            showFieldError(el, msg);
+            showToast(msg);
+            return;
+          }
+        }
+        // валідно — оновити ціну в hidden, щоб бек отримав актуальне значення
+        updateDeliveryPrice();
+      } else if (mode === 'pickup') {
+        if (pickupName && (!pickupName.value || (pickupName.checkValidity && !pickupName.checkValidity()))) {
+          e.preventDefault();
+          const msg = pickupName.title || "Podaj imię i nazwisko osoby odbierającej.";
+          showFieldError(pickupName, msg);
+          showToast(msg);
+          return;
+        }
+      }
+      // все ок — submit далі
+    });
+  
+    // ===== Init =====
+    if (methodSel) methodSel.addEventListener('change', toggleCourierFields);
+    if (shippingSel) shippingSel.addEventListener('change', updateDeliveryPrice);
+  
+    window.addEventListener('DOMContentLoaded', () => {
+      toggleCourierFields();
+      updateDeliveryPrice();
+      attachLiveValidation('.gd-container input, .gd-container select, .gd-container textarea');
+    });
+  })();
+  </script>
+
+<script>
+  /*
+    Keyboard-safe focus:
+    - Не дає сторінці «скакати».
+    - На мобільних піднімає активне поле саме над клавіатурою (мінімальною прокруткою).
+    - На десктопі — нічого не робить.
+  */
+  (function () {
+    const vv = window.visualViewport;
+    const isMobileUA = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent);
+    if (!vv || !isMobileUA) return;
+  
+    const HEADER_SELECTORS = ['[data-header]', '.site-header', '.header', '.main-header'];
+    const findHeader = () => {
+      for (const sel of HEADER_SELECTORS) {
+        const el = document.querySelector(sel);
+        if (el) return el;
+      }
+      return null;
+    };
+  
+    const isEditable = (el) => el && (
+      el.tagName === 'INPUT' ||
+      el.tagName === 'TEXTAREA' ||
+      el.tagName === 'SELECT' ||
+      el.isContentEditable
+    );
+  
+    // Найближчий скрол-контейнер (або window)
+    function getScrollContainer(el) {
+      let cur = el && el.parentElement;
+      while (cur && cur !== document.body) {
+        const cs = getComputedStyle(cur);
+        const oy = cs.overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && cur.scrollHeight > cur.clientHeight) return cur;
+        cur = cur.parentElement;
+      }
+      return window;
+    }
+  
+    function getHeaderBottom() {
+      const h = findHeader();
+      if (!h) return 0;
+      const r = h.getBoundingClientRect();
+      // Якщо header sticky/fixed зверху — беремо його нижній край як safe-top
+      return Math.max(0, r.bottom);
+    }
+  
+    // Додаємо динамічний нижній відступ, щоб був куди прокрутити контент поверх клавіатури
+    function setBottomPadding(px) {
+      // Тримаємо просто на body: мінімально інвазивно
+      document.body.style.paddingBottom = px > 0 ? (px + 8) + 'px' : '';
+    }
+  
+    let active = null;
+    let scroller = window;
+    let rafId = 0;
+  
+    function ensureVisible() {
+      if (!active) return;
+  
+      const rect = active.getBoundingClientRect();
+      const safeTop = getHeaderBottom() + 8;       // запас під хедер
+      const safeBottom = vv.height - 12;           // трохи відступу від низу
+  
+      // Висота клавіатури ≈ (вікно - видима висота - офсет)
+      const kbHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setBottomPadding(kbHeight);
+  
+      // Мінімальний дельта-скролл
+      let delta = 0;
+      if (rect.bottom > safeBottom) {
+        delta = rect.bottom - safeBottom;          // інпут «під» клавіатурою — прокрутити вниз
+      } else if (rect.top < safeTop) {
+        delta = rect.top - safeTop;                // інпут «під хедером» — прокрутити вгору (негатив)
+      } else {
+        delta = 0;                                 // вже в безпечній зоні
+      }
+      if (!delta) return;
+  
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        if (scroller === window) {
+          window.scrollBy({ top: delta, left: 0, behavior: 'auto' }); // коротко і без «стрибка вгору»
+        } else {
+          scroller.scrollTop += delta;
+        }
+      });
+    }
+  
+    // Події
+    document.addEventListener('focusin', (e) => {
+      if (!isEditable(e.target)) return;
+      active = e.target;
+      scroller = getScrollContainer(active);
+      // Дамо браузеру відкрити клавіатуру та перелайаутитись
+      setTimeout(ensureVisible, 0);
+    }, { passive: true });
+  
+    document.addEventListener('focusout', (e) => {
+      if (e.target === active) {
+        active = null;
+        // Після втрати фокусу прибираємо додатковий відступ
+        setTimeout(() => setBottomPadding(0), 50);
+      }
+    }, { passive: true });
+  
+    // Коли клавіатура змінює розміри/положення — перевіряємо ще раз
+    vv.addEventListener('resize', () => { setTimeout(ensureVisible, 0); });
+    vv.addEventListener('scroll',  () => { setTimeout(ensureVisible, 0); });
+  
+  })();
+  </script>
+
+<style>
+  /* Щоб scrollIntoView не ховав поле під хедер */
+.gd-container input,
+.gd-container select,
+.gd-container textarea{
+  scroll-margin-top: 96px;
+}
+
+  /* Головний контейнер сторінки вибору спільної доставки */
+.gd-container{
+  /* На мобільних: ~92vw з полями, на десктопі – акуратна фіксована ширина */
+  width: clamp(320px, 92vw, 980px);  /* ← фікс на ПК ~980px; змініть під свій смак (900–1100) */
+  margin: 28px auto;                 /* центрування сторінки */
+  padding: 0 16px;                   /* легкі внутрішні поля, щоб елементи не прилипали до країв */
+  box-sizing: border-box;
+}
+
+/* На дуже широких екранах зробимо ще трішки компактніше (необов'язково) */
+@media (min-width: 1440px){
+  .gd-container{ width: 920px; }
+}
+
+/* Заголовок: додатковий відступ зверху на телефонах,
+   щоб не підлазив під фіксований хедер */
+.gd-container h1,
+.gd-container h2{
+  margin-top: 8px;                   /* базово */
+}
+@media (max-width: 768px){
+  .gd-container h1,
+  .gd-container h2{
+    margin-top: 14px;                /* ↑ трохи більше на мобільних */
+  }
+}
+
+/* Трохи повітря між елементами керування (ПК) */
+@media (min-width: 992px){
+  .gd-container .form-row,
+  .gd-container .control-row{
+    margin-bottom: 14px;
+  }
+}
+
+/* Якщо у списку лотів використовуються «картки-рядки» — дайте їм однакові відступи */
+.gd-container .lot-row{
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #e6eaf0;
+  background: #fff;
+}
+.gd-container .lot-row + .lot-row{ margin-top: 10px; }
+
+    /* Загальний стиль контейнера полів доставки */
+#pickupFields,
+#courierFields {
+  background-color: #f9f9f9;
+  padding: 20px 25px;
+  border-radius: 10px;
+  border: 1px solid #ccc;
+  margin-top: 20px;
+}
+
+/* Стиль для всіх label */
+#pickupFields label,
+#courierFields label {
+  display: block;
+  font-weight: 600;
+  margin-top: 15px;
+  margin-bottom: 5px;
+  color: #003366;
+  font-size: 15px;
+}
+
+/* Інпути та select */
+#pickupFields input.form-control,
+#courierFields input.form-control,
+#courierFields select.form-control {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 15px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  box-sizing: border-box;
+}
+
+/* Для нотатки з вартістю доставки */
+#courierFields .note,
+#priceDisplay {
+  margin-top: 10px;
+  color: #003366;
+  font-size: 14px;
+}
+
+/* Адаптивність */
+@media (max-width: 600px) {
+  #pickupFields,
+  #courierFields {
+    padding: 15px;
+  }
+
+  #pickupFields label,
+  #courierFields label {
+    font-size: 14px;
+  }
+
+  #pickupFields input.form-control,
+  #courierFields input.form-control,
+  #courierFields select.form-control {
+    font-size: 14px;
+    padding: 9px;
+  }
+}
+/* Інлайн-підказка та підсвічування помилок */
+.field-error{
+  margin-top:6px;
+  color:#b00020;
+  font-size:13px;
+  background:#fff5f5;
+  border-left:3px solid #b00020;
+  padding:8px 10px;
+  border-radius:4px;
+}
+.input-error{
+  border-color:#b00020 !important;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(176,0,32,.10);
+}
+</style>
+
+
+<script>
+  /*
+    Desktop-only anti-jump (Group Delivery page):
+    - При фокусі на полях у .gd-container сторінка НЕ скролить.
+    - Мобільні девайси не чіпаємо.
+  */
+  (function(){
+    const isDesktop = window.matchMedia('(pointer:fine)').matches && !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    if (!isDesktop) return;
+  
+    const scope = document.querySelector('.gd-container') || document.querySelector('.container');
+    if (!scope) return;
+  
+    // Поля форми в межах цієї сторінки
+    const fields = scope.querySelectorAll('input, textarea');
+  
+    function savePos(){ return { x: window.pageXOffset || 0, y: window.pageYOffset || 0 }; }
+    function restorePos(p){ window.scrollTo(p.x, p.y); }
+  
+    // Короткочасно блокуємо будь-який автоскрол (у т.ч. scrollIntoView)
+    function freezeScrollFor(ms){
+      const until = Date.now() + ms;
+      const pos = savePos();
+  
+      function onScroll(){
+        if (Date.now() < until) restorePos(pos);
+        else window.removeEventListener('scroll', onScroll, {capture:true});
+      }
+      window.addEventListener('scroll', onScroll, {passive:true, capture:true});
+  
+      const origSIV = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function(){ /* no-op тимчасово */ };
+  
+      setTimeout(() => {
+        Element.prototype.scrollIntoView = origSIV;
+        window.removeEventListener('scroll', onScroll, {capture:true});
+      }, ms + 60);
+  
+      // На всякий випадок одразу повернемо позицію
+      restorePos(pos);
+    }
+  
+    function focusNoScroll(el){
+      const pos = savePos();
+      try { el.focus({ preventScroll: true }); } catch(_) { el.focus(); }
+      // Каретка в кінець (де можливо)
+      try {
+        const v = el.value || '';
+        if (typeof el.setSelectionRange === 'function') el.setSelectionRange(v.length, v.length);
+      } catch(_) {}
+      restorePos(pos);
+    }
+  
+    fields.forEach(el => {
+      // Основний сценарій на ПК — клік мишею
+      el.addEventListener('mousedown', (e) => {
+        if (document.activeElement === el) return; // вже у фокусі
+        e.preventDefault();              // блокуємо нативний фокус, що тягне скрол
+        freezeScrollFor(350);
+        focusNoScroll(el);
+      });
+  
+      // Страховка: фокус через Tab/скрипт
+      el.addEventListener('focus', () => {
+        freezeScrollFor(300);
+        setTimeout(() => restorePos(savePos()), 0);
+      });
+    });
+  
+    // Клік по <label for="..."> — ставимо фокус без скролу
+    scope.addEventListener('click', (e) => {
+      const label = e.target.closest('label[for]');
+      if (!label) return;
+      const id = label.getAttribute('for');
+      const target = id && document.getElementById(id);
+      if (!target || !scope.contains(target)) return;
+  
+      e.preventDefault();
+      freezeScrollFor(350);
+      focusNoScroll(target);
+    }, true);
+  })();
+  </script>
+<%- include('../partials/footer') %>

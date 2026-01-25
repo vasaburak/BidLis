@@ -1,0 +1,269 @@
+<%- include('../../partials/header') %>
+
+<div class="user-admin-page">
+  <style>
+    /* Ізоляція стилів і фікс накладання */
+    .user-admin-page, .user-admin-page * { box-sizing: border-box; }
+    .user-admin-page { background:#f6f7fb; padding:16px 0; color:#111; }
+    .user-admin-page .user-card{width:100%;max-width:1200px;margin:0 auto;padding:12px}
+    .user-admin-page .page-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+    .user-admin-page .muted{color:#6b7280}
+    .user-admin-page .block{padding:12px;border:1px solid #e5e7eb;border-radius:10px;margin:12px 0;background:#fff}
+    .user-admin-page .block-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+    .user-admin-page .block-title{margin:0;font-size:18px}
+    .user-admin-page .block-body[hidden]{display:none}
+    .user-admin-page .block-footer{margin-top:8px;display:flex;justify-content:flex-end}
+    .user-admin-page .rows{
+      display:grid;
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:14px
+    }
+    @media (max-width: 860px){
+      .user-admin-page .rows{grid-template-columns:1fr}
+    }
+    .user-admin-page .form-item{min-width:0}
+    .user-admin-page .form-item label{
+      display:block;font-size:13px;color:#374151;margin-bottom:6px
+    }
+    .user-admin-page input[type="text"],
+    .user-admin-page input[type="email"],
+    .user-admin-page input[type="tel"],
+    .user-admin-page select{
+      width:100%;height:40px;padding:8px 10px;border:1px solid #e5e7eb;border-radius:8px;background:#fff;color:#111;outline:none
+    }
+    .user-admin-page table.clean{width:100%;border-collapse:collapse;font-size:14px;table-layout:auto}
+    .user-admin-page table.clean th,
+    .user-admin-page table.clean td{
+      padding:8px 10px;border-bottom:1px solid #eee;vertical-align:middle;color:#111;word-break:break-word;overflow-wrap:anywhere
+    }
+    .user-admin-page .actions-inline form{display:inline-block;margin-right:6px}
+    .user-admin-page .flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .user-admin-page .pill{display:inline-block;padding:2px 8px;border-radius:999px;background:#eef2ff;font-size:12px;color:#111}
+    .user-admin-page h1{margin:4px 0 8px 0;font-size:22px;color:#111}
+    .user-admin-page .kv b{font-weight:600}
+    .user-admin-page .scroll-x{overflow:auto}
+
+    /* Кнопки */
+    .user-admin-page .btn{
+      display:inline-flex;align-items:center;gap:6px;
+      height:36px;padding:0 12px;border:1px solid #e5e7eb;border-radius:8px;background:#fff;color:#111;
+      cursor:pointer;user-select:none;white-space:nowrap
+    }
+    .user-admin-page .btn:hover{background:#f3f4f6}
+    .user-admin-page .btn-primary324{background:#111827;color:#fff;border-color:#111827}
+    .user-admin-page .btn-primary324:hover{background:#0b1220}
+    .user-admin-page .btn-danger{background:#fff;border-color:#ef4444;color:#b91c1c}
+    .user-admin-page .btn-secondary{background:#fff;border-color:#cbd5e1;color:#111}
+  </style>
+
+  <div class="user-card">
+
+    <!-- Назад -->
+    <div class="page-top">
+      <a class="btn btn-secondary" href="/admin/klienti"
+         onclick="if(document.referrer){history.back();return false;}">← Вернуться назад</a>
+    </div>
+
+    <h1>Користувач: <%= user.name || user.email %></h1>
+    <p class="muted flex kv">
+      <span>Email: <b><%= user.email %></b></span>
+      <span>Телефон: <b><%= user.phone %></b></span>
+      <span>Реєстрація: <b><%= user.createdAt ? new Date(user.createdAt).toLocaleString('uk-UA') : '—' %></b></span>
+      <% const validRoles=['admin','manager','worker','user']; const computedRole=(user.role&&validRoles.includes(user.role))?user.role:(user.isAdmin?'admin':'user'); %>
+      <span>Роль: <b><%= computedRole %></b></span>
+      <span>
+        <% if (user.isDeleted) { %><span class="pill">🗑️ Видалений</span><% } %>
+        <% if (user.isBanned)  { %><span class="pill">⛔ Бан</span><% } %>
+        <% if (user.biddingBlocked) { %><span class="pill">🚫 Ставки off</span><% } %>
+        <% if (user.whiteListedActive) { %><span class="pill">✅ WL</span><% } %>
+      </span>
+    </p>
+
+    <!-- Редагування -->
+    <div class="block">
+      <div class="block-header">
+        <h3 class="block-title">Редагувати дані</h3>
+        <!-- Кнопка зверху праворуч, не перекриває форму -->
+        <button class="btn btn-primary324" type="submit" form="editForm">Зберегти</button>
+      </div>
+
+      <!-- Вся форма: кнопка зверху прив’язана через form="editForm" -->
+      <form id="editForm" method="post" action="/admin/klient/<%= user._id %>/edit">
+        <div class="rows">
+          <div class="form-item">
+            <label>Ім’я</label>
+            <input name="name" type="text" value="<%= user.name || '' %>">
+          </div>
+          <div class="form-item">
+            <label>Email</label>
+            <input name="email" type="email" value="<%= user.email %>">
+          </div>
+          <div class="form-item">
+            <label>Телефон</label>
+            <input name="phone" type="tel" value="<%= user.phone %>">
+          </div>
+          <div class="form-item">
+            <label>Адреса</label>
+            <input name="address" type="text" value="<%= user.address || '' %>">
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- Роль -->
+    <div class="block">
+      <div class="block-header"><h3 class="block-title">Роль</h3></div>
+      <form method="post" action="/admin/klient/<%= user._id %>/set-role">
+        <select name="role">
+          <% (roles||[]).forEach(r => { %>
+            <option value="<%= r %>" <%= computedRole===r?'selected':'' %>><%= r %></option>
+          <% }) %>
+        </select>
+        <button class="btn btn-secondary" type="submit">Застосувати</button>
+      </form>
+    </div>
+
+    <!-- Борги (collapsible) -->
+    <div class="block collapsible" data-section="debts">
+      <div class="block-header">
+        <h3 class="block-title">Борги</h3>
+        <button class="btn btn-secondary btn-expand" type="button">Розгорнути</button>
+      </div>
+      <div class="block-body" id="section-debts" hidden>
+        <p class="kv">
+          Неоплачених: <b><%= metrics.unpaidCount %></b>,
+          сума: <b><%= metrics.unpaidSum?.toFixed ? metrics.unpaidSum.toFixed(2) : metrics.unpaidSum %></b>,
+          Оплачених: <b><%= metrics.paidCount %></b>,
+          Середній час оплати (дні): <b><%= metrics.avgDaysToPay ? metrics.avgDaysToPay.toFixed(1) : '—' %></b>
+        </p>
+        <div class="scroll-x">
+          <table class="clean">
+            <thead><tr><th>Lot</th><th>Сума</th><th>Статус</th><th>Створено</th><th>Оплачено</th></tr></thead>
+            <tbody>
+              <% debts.forEach(d => { %>
+                <tr>
+                  <td><%= d.lotId %></td>
+                  <td><%= d.amount %></td>
+                  <td><%= d.isPaid ? 'paid' : 'unpaid' %></td>
+                  <td><%= d.createdAt ? new Date(d.createdAt).toLocaleString('uk-UA') : '—' %></td>
+                  <td>
+                    <%= (function(){
+                      const dt = d.paidAt || d.paymentDate || d.payDate || (d.isPaid ? d.updatedAt : null);
+                      return dt ? new Date(dt).toLocaleString('uk-UA') : '—';
+                    })() %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <div class="block-footer">
+          <button class="btn btn-secondary btn-collapse" type="button">Згорнути</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Виграні, але не оплачені (collapsible) -->
+    <div class="block collapsible" data-section="wonUnpaid">
+      <div class="block-header">
+        <h3 class="block-title">Виграні, але не оплачені</h3>
+        <button class="btn btn-secondary btn-expand" type="button">Розгорнути</button>
+      </div>
+      <div class="block-body" id="section-wonUnpaid" hidden>
+        <div class="scroll-x">
+          <table class="clean">
+            <thead><tr><th>Назва</th><th>Ціна</th><th>Кінець</th></tr></thead>
+            <tbody>
+              <% wonUnpaid.forEach(l => { %>
+                <tr>
+                  <td><%= l.title %></td>
+                  <td><%= l.currentPrice %></td>
+                  <td><%= l.endTime ? new Date(l.endTime).toLocaleString('uk-UA') : '—' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <div class="block-footer">
+          <button class="btn btn-secondary btn-collapse" type="button">Згорнути</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Інвойси (collapsible) -->
+    <div class="block collapsible" data-section="invoices">
+      <div class="block-header">
+        <h3 class="block-title">Інвойси</h3>
+        <button class="btn btn-secondary btn-expand" type="button">Розгорнути</button>
+      </div>
+      <div class="block-body" id="section-invoices" hidden>
+        <p class="kv">Всього: <b><%= metrics.invoicesTotal %></b>, неоплачених: <b><%= metrics.invoicesUnpaid %></b></p>
+        <div class="scroll-x">
+          <table class="clean">
+            <thead><tr><th>ID</th><th>Статус</th><th>Дата</th><th>Сума</th></tr></thead>
+            <tbody>
+              <% invoices.forEach(inv => { %>
+                <tr>
+                  <td><a href="/admin/invoice/<%= inv._id %>"><%= inv.invoiceId || inv._id %></a></td>
+                  <td><%= inv.status %></td>
+                  <td><%= inv.paymentDate ? new Date(inv.paymentDate).toLocaleString('uk-UA') : (inv.createdAt ? new Date(inv.createdAt).toLocaleString('uk-UA') : '—') %></td>
+                  <td><%= inv.totals?.totalAmount ?? inv.total ?? '—' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <div class="block-footer">
+          <button class="btn btn-secondary btn-collapse" type="button">Згорнути</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Дії -->
+    <div class="block actions-inline">
+      <form method="post" action="/admin/klient/<%= user._id %>/toggle-bidding">
+        <input type="hidden" name="block" value="<%= user.biddingBlocked ? 'false' : 'true' %>">
+        <button class="btn btn-secondary" type="submit"><%= user.biddingBlocked ? 'Розблокувати ставки' : 'Заблокувати ставки' %></button>
+      </form>
+      <form method="post" action="/admin/klient/<%= user._id %>/toggle-ban">
+        <input type="hidden" name="ban" value="<%= user.isBanned ? 'false' : 'true' %>">
+        <button class="btn btn-danger" type="submit"><%= user.isBanned ? 'Розбанити' : 'Бан' %></button>
+      </form>
+      <form method="post" action="/admin/klient/<%= user._id %>/toggle-whitelist">
+        <input type="hidden" name="active" value="<%= user.whiteListedActive ? 'false' : 'true' %>">
+        <button class="btn btn-secondary" type="submit"><%= user.whiteListedActive ? 'WL−' : 'WL+' %></button>
+      </form>
+      <form method="post" action="/admin/klient/<%= user._id %>/clear-debts" onsubmit="return confirm('Очистити всі борги цього користувача?')">
+        <button class="btn btn-secondary" type="submit">Очистити борги</button>
+      </form>
+      <% if (!user.isDeleted) { %>
+        <form method="post" action="/admin/klient/<%= user._id %>/soft-delete" onsubmit="return confirm('М’яко видалити акаунт?')">
+          <button class="btn btn-danger" type="submit">Видалити акаунт</button>
+        </form>
+      <% } %>
+    </div>
+
+  </div><!-- /.user-card -->
+
+  <script>
+    // Локальний JS тільки для цієї сторінки
+    (function(){
+      const root = document.querySelector('.user-admin-page');
+      if(!root) return;
+
+      root.querySelectorAll('.collapsible').forEach(section=>{
+        const expandBtn = section.querySelector('.btn-expand');
+        const body = section.querySelector('.block-body');
+        const collapseBtn = section.querySelector('.btn-collapse');
+
+        const open = ()=>{ body.hidden = false; expandBtn.style.display='none'; };
+        const close = ()=>{ body.hidden = true; expandBtn.style.display=''; };
+
+        expandBtn?.addEventListener('click', open);
+        collapseBtn?.addEventListener('click', close);
+      });
+    })();
+  </script>
+</div>
+
+<%- include('../../partials/footer') %>

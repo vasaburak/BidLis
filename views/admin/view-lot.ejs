@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <title><%= lot.title %></title>
+  <style>
+    body {
+      font-family: Arial;
+      background: #f7f7f7;
+      padding: 20px;
+    }
+    .container {
+      background: white;
+      padding: 20px;
+      border-radius: 6px;
+      max-width: 800px;
+      margin: auto;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+    h2 {
+      margin-bottom: 10px;
+    }
+    img {
+      max-width: 100%;
+      height: auto;
+      margin: 10px 0;
+    }
+    .label {
+      font-weight: bold;
+      color: #555;
+    }
+    .progress-container {
+      background: #ddd;
+      border-radius: 5px;
+      height: 20px;
+      margin: 15px 0;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background-color: #27ae60;
+      border-radius: 5px;
+    }
+    #bid-form input {
+      padding: 10px;
+      width: 100%;
+      margin: 10px 0;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    #bid-form button, #bid-button {
+      padding: 10px 20px;
+      background-color: #3498db;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      font-size: 16px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    #bid-form button:hover, #bid-button:hover {
+      background-color: #2980b9;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2><%= lot.title %></h2>
+    <p><span class="label">Kategoria:</span> <%= lot.category %></p>
+    <p><span class="label">Stan:</span> <%= lot.condition %></p>
+    <p><span class="label">Cena startowa:</span> <%= lot.startingPrice %> zł</p>
+    <p><span class="label">Miasto:</span> <%= lot.location.city %></p>
+    <p><span class="label">Odbiór osobisty:</span> <%= lot.location.pickup ? "Tak" : "Nie" %></p>
+    <p><span class="label">Dostawa:</span> <%= lot.location.delivery ? "Tak" : "Nie" %></p>
+    <p><span class="label">Opis skrócony:</span> <%= lot.shortDescription %></p>
+    <p><span class="label">Opis pełny:</span> <%= lot.fullDescription %></p>
+
+    <h3>Zdjęcia:</h3>
+    <% lot.images.forEach(img => { %>
+      <img src="<%= img %>" alt="Zdjęcie">
+    <% }) %>
+
+    <h3>Czas do zakończenia:</h3>
+    <div id="timer" style="font-size: 24px; color: #e74c3c; font-weight: bold;"></div>
+
+    <div class="progress-container">
+      <div id="progress-bar" class="progress-bar"></div>
+    </div>
+
+    <button id="bid-button" onclick="document.getElementById('bid-form').style.display='block'; this.style.display='none';">
+      Zrób stawkę
+    </button>
+
+    <form id="bid-form" action="/lots/bid/<%= lot._id %>" method="POST" style="display: none;">
+      <label for="bidAmount">Twoja stawka (zł):</label>
+      <input type="number" name="bidAmount" id="bidAmount" min="<%= lot.currentPrice + lot.minBidStep %>" required>
+      <button type="submit">Zatwierdź stawkę</button>
+    </form>
+  </div>
+
+  <script>
+    const endTime = new Date("<%= lot.endTime.toISOString() %>").getTime();
+    const startTime = new Date("<%= lot.startTime.toISOString() %>").getTime();
+    const totalDuration = endTime - startTime;
+
+    function updateTimer() {
+      const now = new Date().getTime();
+      const distance = endTime - now;
+
+      if (distance <= 0) {
+        document.getElementById("timer").innerHTML = "Licytacja zakończona";
+        document.getElementById("bid-button").style.display = "none";
+        document.getElementById("bid-form").style.display = "none";
+        document.getElementById("progress-bar").style.width = "100%";
+        return;
+      }
+
+      const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+      document.getElementById("timer").innerHTML =
+        `${days}d ${hours}h ${minutes}m ${seconds}s`;
+
+      const elapsed = now - startTime;
+      const percent = Math.min(100, (elapsed / totalDuration) * 100);
+      document.getElementById("progress-bar").style.
+      width = percent + "%";
+    }
+
+    updateTimer();
+    setInterval(updateTimer, 1000);
+  </script>
+</body>
+</html>
+
+<h3>Historia stawek:</h3>
+<% if (lot.bids.length === 0) { %>
+  <p>Brak stawek.</p>
+<% } else { %>
+  <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+    <thead>
+      <tr style="background-color: #f0f0f0;">
+        <th style="padding: 10px; border: 1px solid #ccc;">Kwota (zł)</th>
+        <th style="padding: 10px; border: 1px solid #ccc;">Data</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% lot.bids.slice().reverse().forEach(bid => { %>
+        <tr>
+          <td style="padding: 10px; border: 1px solid #ccc;"><%= bid.amount %></td>
+          <td style="padding: 10px; border: 1px solid #ccc;"><%= new Date(bid.date).toLocaleString('pl-PL') %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+<% } %>
+</html>
+<% if (session && session.user) { %>
+    <button id="bid-button" onclick="document.getElementById('bid-form').style.display='block'; this.style.display='none';">
+      Zrób stawkę
+    </button>
+  <% } else { %>
+    <p><a href="/login">Zaloguj się</a>, aby złożyć stawkę.</p>
+  <% } %>
+
+  <!-- Кнопка "вгору" -->
+<button id="scrollToTopBtn" title="Do góry">↑</button>
+
+
+<!-- Скрипт -->
+<script>
+  window.onscroll = function() {
+    const btn = document.getElementById("scrollToTopBtn");
+    if (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300) {
+      btn.style.display = "block";
+    } else {
+      btn.style.display = "none";
+    }
+  };
+
+  document.getElementById("scrollToTopBtn").addEventListener("click", function() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+</script>

@@ -1,0 +1,2424 @@
+
+<script id="bid-guard-data" type="application/json">
+  <%- JSON.stringify({
+    // kto i w jakim stanie
+    isAuthenticated: !!user,
+    isBanned: !!(user && user.isBanned),
+    isBiddingBlocked: !!(user && user.biddingBlocked),
+
+    // metoda płatności
+    requirePaymentMethod: !!(settings && settings.requirePaymentMethodForBids),
+    hasPaymentMethod: !!(user && user.paymentMethodConfirmed),
+
+    // balans
+    requireBalance: !!(settings && settings.requireSufficientBalanceForBids),
+    minBalance: Number((settings && settings.minBalanceForBids) || 20),
+    balance: Number(user ? (user.balance || 0) : 0)
+  }) %>
+</script>
+
+<!-- Кнопка повернення -->
+ <div class="back-button-wrapper">
+  <a href="#" class="back-button" onclick="goBack()">← Powrót do listy</a>
+
+  <script>
+    function goBack() {
+      const lastURL = sessionStorage.getItem('lastListURL');
+      if (lastURL) {
+        sessionStorage.setItem('restoreScroll', 'true');
+        window.location.href = lastURL;
+      } else if (document.referrer) {
+        window.location.href = document.referrer;
+      } else {
+        window.location.href = '/lots';
+      }
+    }
+  </script>
+
+
+<div class="fav-wrapper">
+  <button
+    class="fav-buttonn <%= user && user.favorites && user.favorites.some(f => f.toString() === lot._id.toString()) ? 'active' : '' %>"
+    onclick="toggleFavorite('<%= lot._id %>', this)">
+    ♥
+  </button>
+</div>
+
+      <div id="fav-message" class="fav-message"></div>
+<!-- Повідомлення -->
+    
+  </div>
+
+<div class="lot-container">
+
+ <div class="lot-wrapper">
+           
+    <!-- Фото -->
+  <div class="lot-left">
+    <div class="fullscreen-modal" id="modal-<%= lot._id %>">
+      <span class="close-btn" onclick="closeModal('<%= lot._id %>')">&times;</span>
+    
+      <img class="modal-image" id="modal-image-<%= lot._id %>" src="" alt="Podgląd">
+    
+      <button class="modal-arrow prev" onclick="modalPrevImage('<%= lot._id %>')">&#10094;</button>
+      <button class="modal-arrow next" onclick="modalNextImage('<%= lot._id %>')">&#10095;</button>
+    
+      <div class="modal-dots" id="modal-dots-<%= lot._id %>">
+        <% (lot.images || []).forEach((img, index) => { %>
+          <span class="dot <%= index === 0 ? 'active' : '' %>" data-index="<%= index %>"></span>
+        <% }) %>
+      </div>
+    </div>
+
+    <div class="lot-image-slider">
+        <button class="slider-btn prev" onclick="prevImage('<%= lot._id %>')">&#10094;</button>
+        <% if (lot.images && lot.images.length > 0) { %>
+          <img
+            id="slider-image-<%= lot._id %>"
+            src="<%= lot.images[0] %>"
+            data-images='<%= JSON.stringify(lot.images) %>'
+            alt="Zdjęcie"
+            style="width: 100%; max-width: 600px;"
+          >
+        <% } else { %>
+          <p>Brak zdjęcia</p>
+        <% } %>
+
+        <button class="slider-btn next" onclick="nextImage('<%= lot._id %>')">&#10095;</button>
+        <!-- Dots — тільки для мобілки -->
+<div class="slider-dots" id="slider-dots-<%= lot._id %>">
+  <% (lot.images || []).forEach((img, index) => { %>
+    <span class="dot <%= index === 0 ? 'active' : '' %>" data-index="<%= index %>"></span>
+  <% }) %>
+</div>
+    </div>
+
+    <script>
+      window.imageIndexes = window.imageIndexes || {};
+    
+      function getImages(id) {
+        const imgEl = document.getElementById('slider-image-' + id);
+        if (!imgEl) return [];
+        try {
+          return JSON.parse(imgEl.dataset.images || '[]');
+        } catch (e) {
+          return [];
+        }
+      }
+    
+      function openModal(id) {
+        const images = getImages(id);
+        if (!images.length) return;
+    
+        const modal = document.getElementById('modal-' + id);
+        const img = document.getElementById('modal-image-' + id);
+        imageIndexes[id] = imageIndexes[id] || 0;
+    
+        img.src = images[imageIndexes[id]];
+        modal.classList.add('active');
+        updateModalDots(id);
+      }
+    
+      function closeModal(id) {
+        const modal = document.getElementById('modal-' + id);
+        modal.classList.remove('active');
+      }
+    
+      function modalNextImage(id) {
+        const images = getImages(id);
+        if (!images.length) return;
+        imageIndexes[id] = (imageIndexes[id] + 1) % images.length;
+        document.getElementById('modal-image-' + id).src = images[imageIndexes[id]];
+        updateModalDots(id);
+      }
+    
+      function modalPrevImage(id) {
+        const images = getImages(id);
+        if (!images.length) return;
+        imageIndexes[id] = (imageIndexes[id] - 1 + images.length) % images.length;
+        document.getElementById('modal-image-' + id).src = images[imageIndexes[id]];
+        updateModalDots(id);
+      }
+    
+      function updateModalDots(id) {
+        const dots = document.querySelectorAll(`#modal-dots-${id} .dot`);
+        dots.forEach((dot, i) => {
+          dot.classList.toggle('active', i === imageIndexes[id]);
+        });
+      }
+    
+      function updateDots(id) {
+        const dots = document.querySelectorAll(`#slider-dots-${id} .dot`);
+        dots.forEach((dot, i) => {
+          dot.classList.toggle('active', i === imageIndexes[id]);
+        });
+      }
+    
+      function nextImage(id) {
+        const images = getImages(id);
+        if (!images.length) return;
+    
+        imageIndexes[id] = (imageIndexes[id] || 0) + 1;
+        if (imageIndexes[id] >= images.length) imageIndexes[id] = 0;
+    
+        const imgEl = document.getElementById('slider-image-' + id);
+        if (imgEl) imgEl.src = images[imageIndexes[id]];
+    
+        updateDots(id);
+      }
+    
+      function prevImage(id) {
+        const images = getImages(id);
+        if (!images.length) return;
+    
+        imageIndexes[id] = (imageIndexes[id] || 0) - 1;
+        if (imageIndexes[id] < 0) imageIndexes[id] = images.length - 1;
+    
+        const imgEl = document.getElementById('slider-image-' + id);
+        if (imgEl) imgEl.src = images[imageIndexes[id]];
+    
+        updateDots(id);
+      }
+    
+      document.addEventListener('DOMContentLoaded', () => {
+        // Клік по превʼю для відкриття модалки
+        // Ініціалізація індексів зображень при завантаженні
+document.querySelectorAll('[id^="slider-image-"]').forEach(img => {
+  const id = img.id.replace('slider-image-', '');
+  if (!imageIndexes[id]) {
+    imageIndexes[id] = 0;
+    updateDots(id);
+  }
+});
+        document.querySelectorAll('[id^="slider-image-"]').forEach(img => {
+          img.addEventListener('click', () => {
+            const id = img.id.replace('slider-image-', '');
+            openModal(id);
+          });
+        });
+    
+        // ✅ Клік по крапках у звичайному режимі
+        document.querySelectorAll('[id^="slider-dots-"]').forEach(container => {
+          const id = container.id.replace('slider-dots-', '');
+          const dots = container.querySelectorAll('.dot');
+          dots.forEach((dot, index) => {
+            dot.addEventListener('click', () => {
+              const images = getImages(id);
+              if (!images.length) return;
+    
+              imageIndexes[id] = index;
+              const imgEl = document.getElementById('slider-image-' + id);
+              if (imgEl) imgEl.src = images[index];
+    
+              updateDots(id);
+            });
+          });
+        });
+    
+        // Клавіатура на ПК
+        document.addEventListener('keydown', e => {
+          const modal = document.querySelector('.fullscreen-modal.active');
+          if (!modal) return;
+          const id = modal.id.replace('modal-', '');
+          if (e.key === 'ArrowRight') modalNextImage(id);
+          if (e.key === 'ArrowLeft') modalPrevImage(id);
+          if (e.key === 'Escape') closeModal(id);
+        });
+    
+        // Свайп — тільки на мобілках
+        if (window.innerWidth <= 768) {
+          // Swipe у маленькому слайдері
+          document.querySelectorAll('[id^="slider-image-"]').forEach(img => {
+  const id = img.id.replace('slider-image-', '');
+  let startX = 0;
+
+  img.addEventListener('touchstart', e => {
+    startX = e.touches[0].clientX;
+  });
+
+  img.addEventListener('touchend', e => {
+    const endX = e.changedTouches[0].clientX;
+    const diffX = endX - startX;
+
+    if (Math.abs(diffX) > 50) {
+      if (diffX < 0) {
+        nextImage(id);
+      } else {
+        prevImage(id);
+      }
+
+      // ⬇⬇⬇ Додай оце обовʼязково
+      updateDots(id);
+    }
+  });
+});
+    
+          // Swipe по всій модалці
+          document.querySelectorAll('.fullscreen-modal').forEach(modal => {
+            const id = modal.id.replace('modal-', '');
+            let startX = 0;
+    
+            modal.addEventListener('touchstart', e => {
+              startX = e.touches[0].clientX;
+            });
+    
+            modal.addEventListener('touchend', e => {
+              const endX = e.changedTouches[0].clientX;
+              const diffX = endX - startX;
+    
+              if (Math.abs(diffX) > 50) {
+                if (diffX < 0) modalNextImage(id);
+                else modalPrevImage(id);
+              }
+            });
+          });
+        }
+      });
+    </script>
+      
+      <style>
+   @media (max-width: 768px) {
+  .fullscreen-modal .modal-arrow {
+    display: none !important;
+  }
+}
+        .fullscreen-modal {
+  display: none;
+  position: fixed;
+  z-index: 9999;
+  top: 0; left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(0,0,0,0.9);
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+}
+
+.fullscreen-modal.active {
+  display: flex;
+}
+
+.modal-image {
+  max-width: 90%;
+  max-height: 80%;
+  object-fit: contain;
+  margin-bottom: 20px;
+}
+
+.close-btn {
+  position: absolute;
+  top: 20px;
+  right: 30px;
+  font-size: 32px;
+  color: #fff;
+  cursor: pointer;
+}
+
+.modal-arrow {
+  position: absolute;
+  top: 50%;
+  font-size: 36px;
+  color: white;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.modal-arrow.prev {
+  left: 20px;
+}
+.modal-arrow.next {
+  right: 20px;
+}
+
+.modal-dots {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.modal-dots .dot {
+  height: 10px;
+  width: 10px;
+  background-color: #bbb;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.modal-dots .dot.active {
+  background-color: #fff;
+  width: 16px;
+}
+
+        /* Сховати стрілки на телефонах */
+@media (max-width: 768px) {
+  .slider-btn {
+    display: none !important;
+  }
+
+  .slider-dots {
+    display: flex;
+    justify-content: center;
+    margin-top: 10px;
+    gap: 8px;
+  }
+}
+
+/* На десктопі крапки ховаємо */
+@media (min-width: 769px) {
+  .slider-dots {
+    display: none;
+  }
+}
+
+.dot {
+  height: 10px;
+  width: 10px;
+  background-color: #ccc;
+  border-radius: 50%;
+  display: inline-block;
+  transition: all 0.3s ease;
+}
+
+.dot.active {
+  background-color: #333;
+  width: 16px;
+  border-radius: 12px;
+}
+         .fav-wrapper {
+        position: absolute;
+        top: 1px;
+        right: 20px;
+      }
+      
+   
+  .fav-buttonn {
+    background: #fff;
+    border: 1px solid #ccc;
+    color: #f57600;
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 16px;
+    cursor: pointer;
+  }
+
+  .fav-buttonn.active {
+    background: #f57600;
+    color: #fff;
+    border-color: #f57600;
+  }
+      
+
+        .lot-container {
+          max-width: 1100px;
+          margin: 0 auto;
+          padding: 30px;
+        }
+      
+        /* 🔧 Відступ тільки для мобільних, щоб не перекривалось хедером */
+        @media (max-width: 768px) {
+          .lot-container {
+            padding-top: 20px !important;
+          }
+        }
+        @media (max-width: 768px) {
+  .back-button-wrapper {
+    margin-top: 80px;
+  }
+}
+      </style>
+
+    <!-- Опис -->
+    <div class="accordion">
+        <div class="accordion-item">
+          <button class="accordion-header">Szczegóły <span class="icon">+</span></button>
+          <div class="accordion-content">
+            <p><strong>Pełny opis:</strong> <%= lot.fullDescription %></p>
+          </div>
+        </div>
+        <!-- Історія ставок -->
+        
+        <%
+        function fmtPL(raw) {
+          if (!raw) return null;
+          try {
+            const d = raw instanceof Date ? raw : new Date(raw);
+            if (isNaN(d.getTime())) return null;
+            return d.toLocaleString('pl-PL', {
+              year: 'numeric', month: '2-digit', day: '2-digit',
+              hour: '2-digit', minute: '2-digit', second: '2-digit',
+              hour12: false,
+              timeZone: 'Europe/Warsaw' // ⬅️ щоб відображалось у польській TZ
+            });
+          } catch (e) { return null; }
+        }
+      %>
+
+        <%
+        const uniqueBidders = new Set(lot.bids.map(b => b.user?._id?.toString())).size;
+        const totalBids = lot.bids.length;
+      %>
+      
+      <div class="accordion-item">
+        <button class="accordion-header" style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+          <span style="font-weight: 600; font-size: 16px;">Historia ofert</span>
+      
+          <span style="font-size: 14px; color: #666; display: flex; align-items: center; gap: 12px;">
+            <span>
+              <i class="fas fa-user" style="margin-right: 4px;"></i> <%= uniqueBidders %> licytujących
+            </span>
+            <span>
+              <i class="fas fa-gavel" style="margin-right: 4px;"></i> <%= totalBids %> ofert
+            </span>
+            <span class="icon" style="margin-left: 10px;">+</span>
+          </span>
+        </button>
+
+  <div class="accordion-content">
+    <% if (lot.bids && lot.bids.length > 0) { %>
+      <table style="width: 100%; border-collapse: collapse; text-align: left;">
+        <thead>
+          <tr style="background-color: #ff6600; color: white;">
+            <th style="padding: 10px;">Data</th>
+            <th style="padding: 10px;">Gracz</th>
+            <th style="padding: 10px;">Kwota</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% lot.bids.slice().reverse().forEach(bid => { %>
+           а <% if (bid.user && bid.user.name) {
+          const dateStr = fmtPL(bid.date) || '—';
+          const name = bid.user.name;
+          const hiddenName = name.length > 2 ? name[0] + '*'.repeat(name.length - 2) + name[name.length - 1] : name;
+          %>
+          <tr>
+           <td><%= dateStr %></td>
+           <td><%= hiddenName %></td>
+           <td><%= bid.amount %> zł</td>
+           </tr>
+          <% } %>
+          <% }) %>
+        </tbody>
+      </table>
+    <% } else { %>
+      <p>Brak ofert</p>
+    <% } %>
+  </div>
+</div>
+
+        <div class="accordion-item">
+          <button class="accordion-header">Dostawa <span class="icon">+</span></button>
+          <div class="accordion-content">
+            <p>Informacje o sposobie dostawy zostaną dodane tutaj.</p>
+          </div>
+        </div>
+      
+        <div class="accordion-item">
+          <button class="accordion-header">Płatność <span class="icon">+</span></button>
+          <div class="accordion-content">
+            <p>Informacje o płatności zostaną dodane tutaj.</p>
+          </div>
+        </div>
+      </div>
+      
+      <div class="lot-views">
+        👁️ Ilość odwiedzin: <%= viewsCount %>
+      </div>
+      <style>
+        .lot-views {
+      margin-top: 10px;
+      font-size: 14px;
+      color: #888;
+    }
+      </style>
+      <% if (similarLots && similarLots.length > 0) { %>
+        <div class="similar-lots-full">
+          <h2>Podobne aukcje</h2>
+          <div class="carousel-wrapper">
+            <button class="carousel-btn left" onclick="scrollCarousel(-1)">&#10094;</button>
+      
+            <div class="carousel-track" id="similarCarousel1" onscroll="updateScrollIndicator()">
+              <% similarLots.forEach(l => { %>
+                <div class="carousel-item">
+                  <a href="/lots/<%= l._id %>">
+                    <img src="<%= l.images?.[0] || '/img/no-image.jpg' %>" alt="Zdjęcie">
+                    <h4><%= l.title %></h4>
+                    <div class="price"><%= l.currentPrice %> zł</div>
+                    <div class="countdown22" data-endtime="<%= lot.endTime.toISOString() %>">
+                      <span class="days">00</span>d
+                      <span class="hours">00</span>h
+                      <span class="minutes">00</span>m
+                      <span class="seconds">00</span>s
+                    </div>                  </a>
+                </div>
+              <% }) %>
+            </div>
+      
+            <!-- 🔽 Індикатор прокрутки -->
+            <div class="carousel-scroll-indicator1">
+              <div class="carousel-scroll-progress1" id="scrollIndicatorBar"></div>
+            </div>
+      
+            <button class="carousel-btn right" onclick="scrollCarousel(1)">&#10095;</button>
+          </div>
+        </div>
+      <% } %>
+
+      <script>
+        function updateCountdowns() {
+          const countdowns = document.querySelectorAll('.countdown22');
+          countdowns.forEach(cd => {
+            const endTime = new Date(cd.getAttribute('data-endtime'));
+            const now = new Date();
+            const diff = endTime - now;
+      
+            if (diff > 0) {
+              const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+              const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+              const minutes = Math.floor((diff / 1000 / 60) % 60);
+              const seconds = Math.floor((diff / 1000) % 60);
+      
+              cd.querySelector('.days').textContent = days.toString().padStart(2, '0');
+              cd.querySelector('.hours').textContent = hours.toString().padStart(2, '0');
+              cd.querySelector('.minutes').textContent = minutes.toString().padStart(2, '0');
+              cd.querySelector('.seconds').textContent = seconds.toString().padStart(2, '0');
+            } else {
+              cd.innerHTML = "Zakończona";
+            }
+          });
+        }
+      
+        setInterval(updateCountdowns, 1000);
+        document.addEventListener('DOMContentLoaded', updateCountdowns);
+      </script>
+
+      <style>
+        @media screen and (max-width: 768px) { 
+        .countdown22 {
+  font-size: 12px;
+  color: #ff6600;
+  margin-top: 4px;
+  font-weight: bold;
+}
+
+        .similar-lots-full {
+          width: 100%;
+          max-width: 90vw;
+          overflow: hidden;
+          padding: 30px 16px;
+          background: #ffffff;
+          border-top: 1px solid #ffffff;
+          text-align: center;
+          box-sizing: border-box;
+        }
+        
+        .similar-lots-full h2 {
+          font-size: 20px;
+          margin-bottom: 16px;
+        }
+        
+        .carousel-wrapper {
+          position: relative;
+          width: 100%;
+          overflow: hidden;
+        }
+        
+        .carousel-track {
+          display: flex;
+          gap: 10px;
+          overflow-x: auto;
+          scroll-behavior: smooth;
+          padding: 0 8px;
+          box-sizing: border-box;
+          scrollbar-width: none;
+        }
+        .carousel-track::-webkit-scrollbar {
+          display: none;
+        }
+        
+        .carousel-item {
+          flex: 0 0 32%; /* ⬅️ Три картки в ряд */
+          background: #fff;
+          border: 1px solid #ccc;
+          border-radius: 6px;
+          padding: 6px;
+          scroll-snap-align: start;
+          transition: transform 0.3s ease;
+          box-sizing: border-box;
+          text-align: center;
+          display: flex;
+          flex-direction: column;
+          justify-content: flex-start;
+          align-items: center;
+          min-height: 200px; /* 🔁 вирівнювання по висоті */
+        }
+        
+        .carousel-item img {
+  max-width: 100%;
+  max-height: 100px;
+  width: auto;
+  height: auto;
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+  object-fit: contain;
+  background-color: #f8f8f8;
+  padding: 6px;
+  border-radius: 6px;
+  box-sizing: border-box;
+}
+        
+        .carousel-item h4 {
+          font-size: 12px;
+          color: #003366;
+          height: 28px;
+          overflow: hidden;
+          margin: 4px 0;
+          line-height: 1.2;
+        }
+        
+        .carousel-item .price {
+          font-size: 12px;
+          font-weight: bold;
+          color: #28a745;
+          margin-top: 2px;
+        }
+        
+        .carousel-item .end-time {
+          font-size: 10px;
+          color: #666;
+        }
+        
+        .carousel-scroll-indicator1 {
+          height: 4px;
+          width: 100%;
+          background: #eee;
+          border-radius: 2px;
+          margin-top: 8px;
+          overflow: hidden;
+        }
+        
+        .carousel-scroll-progress1 {
+          height: 100%;
+          width: 12%;
+          background: #f57600;
+          transition: width 0.2s ease;
+        }
+        
+        /* Приховані кнопки для мобільного */
+        .carousel-btn {
+          display: none;
+        }
+        
+        /* Прихований старий блок */
+        .similar-lots-full1 {
+          display: none;
+        }
+        
+        }
+        </style>
+        
+        <style>
+          .bid-block-message{
+            display:none;
+            text-align:center;
+            margin:15px auto;
+            padding:12px 14px;
+            border-radius:8px;
+            font-weight:700;
+            max-width:520px;
+            background:#fff1f2;
+            color:#b91c1c;
+            border:1px solid #fecdd3;
+          }
+          .bid-block-message.show{ display:block; }
+        </style>
+
+        <script>
+          function scrollCarousel(direction) {
+            const track = document.getElementById('similarCarousel1');
+            const scrollAmount = 300;
+            track.scrollBy({ left: direction * scrollAmount, behavior: 'smooth' });
+          }
+        </script>
+
+<script>
+  function scrollCarousel(direction) {
+    const track = document.getElementById('similarCarousel1');
+    const scrollAmount = 300;
+    track.scrollBy({ left: direction * scrollAmount, behavior: 'smooth' });
+    setTimeout(updateScrollIndicator, 300); // оновлення з затримкою
+  }
+
+  function updateScrollIndicator() {
+  const track = document.getElementById('similarCarousel1');
+  const indicator = document.getElementById('scrollIndicatorBar');
+
+  const scrollLeft = track.scrollLeft;
+  const scrollWidth = track.scrollWidth - track.clientWidth;
+  const percent = scrollWidth > 0 ? (scrollLeft / scrollWidth) * 100 : 0;
+  indicator.style.width = `${Math.max(percent, 10)}%`; // 🟠 не менше 10%
+}
+
+  // При завантаженні оновити індикатор
+  window.addEventListener('load', updateScrollIndicator);
+</script>
+</div>
+
+
+
+    <!-- Інформація та форма ставок -->
+   
+   <div class="lot-right">
+    <% 
+        const currentUserName = user?.name;
+        const lastBid = lot.bids?.[lot.bids.length - 1];
+        const winnerName = lastBid?.user?.name || 'Brak ofert';
+        const isWinning = winnerName === currentUserName;
+        const winnerColor = isWinning ? '#28a745' : '#dc3545';
+      %>
+      <p style="font-size: 11px; color: #666;  position: relative;
+    text-align: center;">№: <%= lot.lotNumber %></p>
+          <div id="winnerBlock" class="<%= isWinning ? 'winner-green' : 'winner-red' %>">
+          <strong>Zwycięzca:</strong> <span id="winnerName"><%= winnerName %></span>
+        </div>
+        <div class="lot-info-tags">
+
+        <div class="lot-meta">
+        <h1><%= lot.title %></h1>
+        <div style="margin-top: 20px;color: #060505;">
+                <div class="info-tag">
+                  <span class="tag-label">Kategoria:</span>
+                  <span class="tag-value orange"><%= lot.category %></span>
+                </div>
+                <% if (lot.retailPrice && lot.currentPrice) { 
+                  const savingsPercent = Math.round(100 - (lot.currentPrice / lot.retailPrice) * 100); 
+             %>
+               <div class="info-tag">
+                 <span class="tag-label">Cena rzeczywista:</span>
+                 <span class="tag-value grey">
+                   <%= lot.retailPrice %> zł 
+                   (<span style="color: green;">Oszczędzasz <%= savingsPercent %>%</span>)
+                 </span>
+               </div>
+             <% } else { %>
+               <div class="info-tag">
+                 <span class="tag-label">Cena rzeczywista:</span>
+                 <span class="tag-value grey"><%= lot.retailPrice ? lot.retailPrice + ' zł' : 'brak' %></span>
+               </div>
+             <% } %>
+
+              
+                <div class="info-tag">
+                    <span class="tag-label">Stan:</span>
+                    <span class="tag-value grey"><%= lot.condition %></span>
+                  </div>
+
+                  <div class="info-tag">
+                    <span class="tag-label">Zakończenie:</span>
+                    <span class="tag-value red" id="timer"></span>
+                  </div>
+                
+
+                  <p style="margin-top: 20px; font-size: 18px; color: #003366;">
+                    <strong>Aktualna stawka:</strong>
+                    <span style="color: #28a745;" class="current-price"><%= lot.currentPrice %> zł</span>
+                  </p>    
+                  
+ <!-- === Zabronione licytacje: komunikat === -->
+<div id="bidBlockedMessage" class="bid-block-message" hidden>
+  Masz ograniczony dostęp do licytacji. Skontaktuj się z pomocą, aby dowiedzieć się więcej.
+</div>
+
+      
+<script>
+  // 🇵🇱 Tekst komunikatu — w jednym miejscu
+  const BID_BLOCK_MSG = 'Masz ograniczony dostęp do licytacji. Skontaktuj się z pomocą, aby dowiedzieć się więcej.';
+
+  function showBidBlocked(message){
+    const el = document.getElementById('bidBlockedMessage');
+    if(!el) return;
+    el.textContent = message || BID_BLOCK_MSG;
+    el.hidden = false;
+    el.classList.add('show');
+    el.scrollIntoView({ behavior:'smooth', block:'center' });
+    setTimeout(()=>{ el.classList.remove('show'); el.hidden = true; }, 6000);
+  }
+</script>
+
+<!-- Повідомлення AJAX + редірект -->
+<div id="autoBidMessage" class="auto-bid-message"></div>
+<script>
+function showAutoBidMessage(message) {
+    const autoBidEl = document.getElementById('autoBidMessage');
+    autoBidEl.innerText = message;
+    autoBidEl.classList.add('show');
+
+    setTimeout(() => {
+      autoBidEl.classList.remove('show');
+    }, 4000);
+}
+
+</script>
+
+     
+
+            <!-- Повідомлення -->
+      <!-- Блок ставок -->
+       <div class="form-container">
+      <div class="bid-form-wrapper">
+        <% if (user) { %>
+          
+        <% if (lot.endTime && new Date() > new Date(lot.endTime)) { %>
+            <p style="color: red; font-weight: bold; text-align: center;">Licytacja zakończona. Nie można już składać ofert.</p>
+          <% } else { %>
+
+        <!-- QUICK BID -->
+        <div style="text-align: center;">
+          <% const isAgreed = user?.agreedLots?.some(id => id.toString() === lot._id.toString()); %>
+          <% if (!isAgreed) { %>
+            <!-- прихований чекбокс для сумісності з існуючим кодом -->
+            <input type="checkbox" id="agreeCheckbox" hidden />
+          
+            <!-- ІНЛАЙН-ПОПЕРЕДЖЕННЯ: спочатку приховано -->
+            <div id="agreeNotice" hidden class="agree-notice">
+              <span class="agree-notice__text">Wymagana akceptacja warunków przed licytacją.</span>
+              <button type="button" id="showAgreementModal" class="btn-rules flash-target">
+                Warunki licytacji
+              </button>
+            </div>
+          
+            <!-- МОДАЛКА (просто не чіпаємо, ключове — що вона не відкривається сама) -->
+            <div id="agreementModal" class="agr-overlay" hidden>
+              <div class="agr-card">
+                <div class="agr-header">
+                  <h3>Warunki licytacji</h3>
+                  <button type="button" class="agr-close" aria-label="Zamknij">×</button>
+                </div>
+            
+                <div class="agr-body" lang="pl" translate="no">
+                  <!-- SKRÓT (widoczny od razu) -->
+                  <p><strong>Towar</strong> sprzedawany jest w stanie faktycznym („as is”). Opisy/zdjęcia mogą nie obejmować wszystkich wad.</p>
+                  <p><strong>Składając ofertę</strong>, akceptujesz Regulamin i niniejsze zasady oraz zobowiązujesz się zapłacić cenę wylicytowaną + opłaty
+                    (opłata serwisowa, prowizja platformy, ew. podatki/VAT, dostawa/odbiór) w terminie <strong>5 dni</strong>.</p>
+                  <p><strong>Saldo/kaucja/przedautoryzacja</strong> są wymagane; bez wystarczających środków nie wolno licytować.
+                    Platforma może potrącić wymagalne należności z salda konta w granicach prawa.</p>
+                  <p><strong>Zwroty</strong> co do zasady nie są możliwe; wyjątkowe przypadki rozpatruje wyłącznie
+                    <strong>Czat wsparcia BidLis (formularz w serwisie)</strong>. Nie ogranicza to praw konsumenta.</p>
+                
+                  <button type="button" id="toggleFullRules" class="agr-btn agr-btn--light" style="margin:8px 0;"
+                          aria-expanded="false" aria-controls="agreementFull">
+                    📜 Przeczytaj w całości
+                  </button>
+                
+                  <!-- PEŁNY TEKST (rozwijany) -->
+                  <div id="agreementFull" style="display:none;">
+                    <ol>
+                      <li><strong>Definicje.</strong> BidLis („Platforma”); Sprzedawca; Użytkownik/Kupujący; Licytacja online; Lot.</li>
+                      <li><strong>Stan towaru („as is”).</strong> Towary mogą mieć wady/braki/ślady użycia, także niewymienione w opisie; zdjęcia mają charakter poglądowy; brak gwarancji ponad przepisy bezwzględnie obowiązujące.</li>
+                      <li><strong>Udział w licytacji.</strong> Złożenie oferty jest wiążące; najwyższa ważna oferta wygrywa; możliwe wydłużenie czasu (antysniping), rozwiązywanie remisów i anulacje dotknięte oczywistą omyłką/awarią lub naruszeniem zabezpieczeń.</li>
+                      <li><strong>Konto, saldo i zabezpieczenia.</strong> Wymagane aktywne konto i środki; Platforma może wymagać kaucji lub przedautoryzacji karty; zakaz składania ofert bez wystarczających środków lub pozytywnej preautoryzacji.</li>
+                      <li><strong>Płatność i opłaty.</strong> Do zapłaty: (a) cena wylicytowana; (b) opłata serwisowa; (c) prowizja platformy; (d) obowiązujące podatki (w tym VAT); (e) koszty dostawy/odbioru. Termin płatności: <strong>5 dni kalendarzowe</strong> od zakończenia licytacji. Opóźnienia: odsetki ustawowe za opóźnienie i uzasadnione koszty dochodzenia należności; po bezskutecznym wezwaniu możliwe rozwiązanie umowy, obciążenie kosztami, anulacja wygranej i ograniczenie funkcji konta.</li>
+                      <li><strong>Potrącenie i windykacja.</strong> W granicach prawa Platforma może potrącić wymagalne należności z salda, wykorzystać kaucję/przedautoryzację oraz skierować sprawę do windykacji.</li>
+                      <li><strong>Dostawa/Odbiór i ryzyko.</strong> Zasady zgodnie z ofertą; ryzyko przechodzi zgodnie z przepisami i wybranym sposobem wydania; obowiązek terminowego odbioru i poprawnych danych dostawy.</li>
+                      <li><strong>Weryfikacja i bezpieczeństwo.</strong> Możliwa weryfikacja KYC/AML; przy podejrzeniu nadużyć Platforma może ograniczyć funkcjonalność konta lub je zablokować.</li>
+                      <li><strong>Reklamacje/zgodność.</strong> Zgodnie z prawem PL/UE oraz informacjami w ofercie i procedurami serwisu.</li>
+                      <li><strong>Zwroty.</strong> Co do zasady brak zwrotów w licytacjach online; wyjątkowe przypadki wyłącznie przez <strong>Czat wsparcia BidLis</strong>; bez uszczerbku dla praw konsumenta.</li>
+                      <li><strong>Nadużycia i chargebacki.</strong> Platforma może anulować oferty, ograniczyć funkcje lub blokować konta w razie naruszeń prawa/regulaminu, podejrzeń oszustwa lub nadużyć płatniczych. Spory płatnicze Kupujący najpierw kieruje do <strong>Czatu wsparcia BidLis</strong>.</li>
+                      <li><strong>Odpowiedzialność.</strong> Ograniczona w granicach prawa; brak odpowiedzialności za treści Sprzedawców, przerwy techniczne niezawinione, opóźnienia z powodu siły wyższej i utracone korzyści — o ile przepisy nie stanowią inaczej.</li>
+                      <li><strong>Dane i prywatność.</strong> Przetwarzanie danych zgodnie z Polityką Prywatności BidLis, m.in. w celach realizacji transakcji, bezpieczeństwa i przeciwdziałania nadużyciom.</li>
+                      <li><strong>Prawo właściwe i spory.</strong> Prawo polskie oraz prawo UE; w sprawach konsumenckich — właściwość sądów zgodnie z przepisami; w pozostałych — sąd właściwy dla siedziby BidLis.</li>
+                      <li><strong>Zmiany.</strong> Z ważnych przyczyn (np. zmiany przepisów, funkcjonalności) Platforma może zmieniać zasady; nowa wersja obowiązuje od publikacji, z poszanowaniem praw nabytych.</li>
+                      <li><strong>Akceptacja.</strong> Udział w licytacji = akceptacja Regulaminu serwisu BidLis i niniejszych zasad. <em>Wejście w życie:</em> <strong>30.08.2025</strong>.</li>
+                    </ol>
+                
+                    <p class="agr-note">Uwaga: wzorzec handlowy; ostateczne brzmienie wynika z bezwzględnie obowiązujących przepisów i Regulaminu serwisu.</p>
+                  </div>
+                
+                  <!-- AKCEPTACJA -->
+                  <div class="agr-accept">
+                    <label>
+                      <input type="checkbox" name="acceptAuctionRules" required>
+                      Oświadczam, że zapoznałem(-am) się i <strong>akceptuję</strong> Regulamin serwisu BidLis oraz niniejsze zasady licytacji,
+                      w tym informacje o opłatach, podatkach i warunkach płatności/zwrotów.
+                    </label>
+                    <!-- (Opcjonalnie) wersjonowanie -->
+                    <input type="hidden" name="rulesVersion" value="2025-08-30">
+                  </div>
+                </div>
+              
+                <div class="agr-actions">
+                  <button type="button" class="agr-btn agr-btn--secondary" id="cancelAgreementBtn">Anuluj</button>
+                  <button type="button" class="agr-btn agr-btn--primary" id="agreeRulesBtn">Akceptuję warunki</button>
+                </div>
+              </div>
+            </div>
+          <% } %>
+
+
+
+
+
+              <form id="quickBidForm" onsubmit="return handleBid(event, 'quick')">
+                <input type="hidden" name="bidAmount" id="quickBidAmount" value="<%= lot.currentPrice + lot.minBidStep %>">
+                <!-- Замість disabled — просто нормальна кнопка -->
+
+<button id="quickSubmitBtn" type="submit" class="bid-button"
+style="width: 77%; margin-bottom: 10px; background: #ff6600; color: white; padding: 12px; font-weight: bold; border: none; border-radius: 5px; cursor: pointer; font-size: 16px;">
+Szybka oferta <%= lot.currentPrice + lot.minBidStep %> zł
+</button>
+                 
+              </form>
+
+        <!-- CUSTOM BID -->
+
+        <form id="bidForm" onsubmit="return handleBid(event, 'custom')">
+          <input type="number" step="0.01" id="bidAmount" name="bidAmount"
+            placeholder="Wprowadź swoją stawkę"
+            style="width: 180px; padding: 10px; border: 1px solid #090606; border-radius: 6px; font-size: 16px;">
+        
+          <button id="submitBtn" type="submit" class="bid-button"
+            style="background: #007bff; color: white; border: none; border-radius: 6px; padding: 13px 49px; font-weight: bold;">
+            Złóż
+          </button>
+        </form>
+        <!-- AUTO BID -->
+         
+        <form id="autoBidForm" onsubmit="return handleBid(event, 'auto')">
+          <input type="number" step="0.01" name="maxAutoBidAmount" id="maxAutoBidAmount"
+            placeholder="Maksymalna stawka"
+            style="width: 180px; padding: 10px; border: 1px solid #090606; border-radius: 6px; font-size: 16px;">
+        
+          <button id="autoSubmitBtn" type="submit" class="bid-button"
+            style="background: #28a745; color: white; border: none; border-radius: 6px; padding: 13px 34px; font-weight: bold;">
+            Zatwierdź
+          </button>
+        </form>
+
+        <% } %> <!-- Кінець if -->
+        <% } else { %>
+          <p style="color: red; text-align: center; font-size: 16px; font-weight: bold; margin-top: 20px;">
+            Musisz być zalogowany, aby licytować. <a href="/login" style="color: #003366;">Zaloguj się</a> lub <a href="/register" style="color: #003366;">załóż konto</a>.
+          </p>
+        <% } %>
+        <p id="bidError" style="color: red; text-align: center; font-size: 13px;"></p>
+
+        <p style="margin-top: 15px; font-size: 13px; color: #555; text-align: center;">
+          Możesz złożyć ofertę wyższą niż minimalna — system będzie licytował automatycznie aż do Twojej maksymalnej kwoty.
+        </p>
+     
+  
+  
+
+       
+            <div class="share-buttons">
+                <img src="/img/icon-share.png" alt="share-icon" class="share-icon">
+        
+                <a href="https://www.instagram.com/" target="_blank" title="Instagram">
+                  <img src="/img/instagram.png" alt="Instagram" />
+                </a>
+                <a href="https://www.facebook.com/sharer/sharer.php?u=<%= lotUrl %>" target="_blank" title="Facebook">
+                  <img src="/img/facebook.png" alt="Facebook" />
+                </a>
+                <a href="sms:?body=Zobacz ten przedmiot <%= lotUrl %>" title="Wyślij SMS">
+                  <img src="/img/sms.png" alt="SMS" />
+                </a>
+              </div>
+
+
+
+<script id="lot-images-data" type="application/json">
+  <%- JSON.stringify({ [lot._id]: lot.images || [] }) %>
+</script>
+
+
+
+<script>
+  async function handleBid(event, type) {
+    event.preventDefault();
+
+    const autoBidMessage = document.getElementById('autoBidMessage');
+    const agreeCheckbox = document.getElementById('agreeCheckbox');
+    const agreeError = document.getElementById('agreeError');
+
+    if ((type === 'quick' || type === 'custom') && agreeCheckbox && !agreeCheckbox.checked) {
+      agreeError.style.display = 'block';
+      return false;
+    } else if (agreeError) {
+      agreeError.style.display = 'none';
+    }
+
+    let amount, param;
+    let endpoint = '';
+
+    if (type === 'quick') {
+      const quickInput = document.getElementById('quickBidAmount');
+      amount = quickInput.value;
+      param = 'bidAmount';
+      endpoint = '/lots/bid/';
+    } else if (type === 'custom') {
+      amount = document.getElementById('bidAmount').value;
+      param = 'bidAmount';
+      endpoint = '/lots/bid/';
+    } else if (type === 'auto') {
+      amount = document.getElementById('maxAutoBidAmount').value;
+      param = 'maxAutoBidAmount';
+      endpoint = '/lots/set-max/';
+
+      if (!amount || isNaN(amount) || Number(amount) <= 0) {
+        alert("Nieprawidłowa kwota.");
+        return false;
+      }
+    }
+
+    const url = window.location.pathname.replace('/lots/', endpoint);
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Accept': 'application/json' // ← ДУЖЕ ВАЖЛИВО !!!
+        },
+        body: `${param}=${encodeURIComponent(amount)}`
+      });
+      // ← Безпечний парсинг JSON навіть для 4xx/5xx
+      let data = null;
+      try { data = await response.json(); } catch (_) {}
+
+      if (response.ok) {
+        // --- твоя гілка успіху БЕЗ ЗМІН ---
+        if (data?.autoBidOverridden) {
+          showAutoBidMessage(data.message || 'Dziękujemy za ofertę, ale inny gracz ustawił automatyczną stawkę. Spróbuj ponownie.');
+        } else if (type === 'auto' && data?.success) {
+          showAutoBidMessage(data.message || 'Twoja auto-stawka została zapisana!');
+        }
+
+        if (type === 'custom') {
+          document.getElementById('bidAmount').value = '';
+        }
+        if (type === 'auto') {
+          document.getElementById('maxAutoBidAmount').value = '';
+        }
+
+        if (type !== 'auto' && data?.newPrice) {
+          const priceElements = document.querySelectorAll('.current-price');
+          priceElements.forEach(el => { el.innerText = `${data.newPrice} zł`; });
+
+          if (type === 'quick') {
+            const quickInput = document.getElementById('quickBidAmount');
+            const quickBtn = document.getElementById('quickSubmitBtn');
+            const newAmount = parseFloat(data.newPrice) + 2;
+            quickInput.value = newAmount;
+            if (quickBtn) quickBtn.innerHTML = `Szybka oferta ${newAmount} zł`;
+          }
+
+          if (data.extendedBy2min && data.newEndTime && typeof window.__setLotEndMs === 'function') {
+            window.__setLotEndMs(data.newEndTime);
+          }
+        }
+        // --- кінець гілки успіху ---
+
+      } else if (response.status === 403) {
+  // Спробуємо розрізнити причину + підтягнути свіжий стан
+  try { await window.__bidGuard?.reload(); } catch(_) {}
+
+  if (data?.code === 'LOW_BALANCE') {
+    const cfg = window.__bidGuard?.cfg || {};
+    showBalanceBlocked(cfg.minBalance || 20, cfg.balance || 0, '/payments');
+    return false;
+  }
+  if (data?.code === 'NO_PAYMENT_METHOD') {
+    showBidBlocked('Aby licytować, dodaj metodę płatności w „Płatności”.');
+    return false;
+  }
+  showBidBlocked(BID_BLOCK_MSG);
+  return false;
+
+
+      } else if (response.status === 401) {
+        // Неавторизований
+        alert('Musisz być zalogowany, aby licytować.');
+        window.location.href = '/login';
+        return false;
+
+      } else {
+        // Інші помилки — залишаємо твій fallback
+        __safeReload();
+            }
+
+    } catch (err) {
+      console.error('Błąd fetch albo JSON:', err);
+      __safeReload();
+        }
+
+    return false;
+  }
+</script>
+
+
+<script>
+  const currentUser = "<%= user?.name %>";
+  const lotEndTime = new Date("<%= lot.endTime.toISOString() %>").getTime();
+  const winnerEl = document.getElementById("winnerName");
+  const winnerBlock = document.getElementById("winnerBlock");
+
+  let lotEnded = false;
+
+  async function refreshWinnerStatusLive() {
+    const now = new Date().getTime();
+    if (now >= lotEndTime) {
+      lotEnded = true;
+      return; // лот завершено — далі не оновлюємо
+    }
+
+    try {
+      const res = await fetch(`/lots/highest-bid/<%= lot._id %>`);
+      const data = await res.json();
+      const winnerName = data?.user;
+
+      if (winnerEl && winnerName) {
+        winnerEl.innerText = winnerName;
+        if (winnerBlock) {
+          winnerBlock.className = (winnerName === currentUser)
+            ? "winner-green"
+            : "winner-red";
+        }
+      }
+    } catch (err) {
+      console.error('Błąd pobierania zwycięzcy:', err);
+    }
+  }
+
+  setInterval(refreshWinnerStatusLive, 1000);
+</script>
+
+<script>
+  let finalWinnerShown = false;
+
+  async function showFinalWinner() {
+    const now = new Date().getTime();
+    if (now < lotEndTime || finalWinnerShown) return;
+
+    finalWinnerShown = true;
+
+    // Показати "Шукаємо переможця"
+    if (winnerEl && winnerBlock) {
+      winnerEl.innerText = "🔍 Szukamy zwycięzcy...";
+      winnerBlock.className = "winner-pending";
+    }
+
+    // Після затримки — реальний переможець
+    setTimeout(async () => {
+      try {
+        const res = await fetch(`/lots/highest-bid/<%= lot._id %>`);
+        const data = await res.json();
+        const winnerName = data?.user;
+
+        if (!winnerEl || !winnerName) return;
+
+        if (winnerName === currentUser) {
+          winnerEl.innerText = "🎉 Jesteś zwycięzcą!";
+          winnerBlock.className = "winner-green";
+        } else {
+          const masked = winnerName[0] + "***" + winnerName.slice(-1);
+          winnerEl.innerText = `❌ Zwycięzca: ${masked}`;
+          winnerBlock.className = "winner-red";
+        }
+      } catch (err) {
+        winnerEl.innerText = "⚠️ Błąd podczas ustalania zwycięzcy";
+        winnerBlock.className = "winner-error";
+      }
+    }, 2000);
+  }
+
+  setInterval(showFinalWinner, 1000);
+</script>
+
+
+
+
+<script>
+  const imageIndexes = {};
+
+  function getImages(id) {
+    const imgEl = document.getElementById('slider-image-' + id);
+    if (!imgEl) return [];
+
+    try {
+      return JSON.parse(imgEl.dataset.images || '[]');
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function nextImage(id) {
+    const images = getImages(id);
+    if (!images.length) return;
+
+    imageIndexes[id] = (imageIndexes[id] || 0) + 1;
+    if (imageIndexes[id] >= images.length) imageIndexes[id] = 0;
+
+    const imgEl = document.getElementById('slider-image-' + id);
+    if (imgEl) imgEl.src = images[imageIndexes[id]];
+  }
+
+  function prevImage(id) {
+    const images = getImages(id);
+    if (!images.length) return;
+
+    imageIndexes[id] = (imageIndexes[id] || 0) - 1;
+    if (imageIndexes[id] < 0) imageIndexes[id] = images.length - 1;
+
+    const imgEl = document.getElementById('slider-image-' + id);
+    if (imgEl) imgEl.src = images[imageIndexes[id]];
+  }
+</script>
+
+
+
+<script>
+    document.querySelectorAll('.accordion-header').forEach(header => {
+      header.addEventListener('click', () => {
+        const isActive = header.classList.contains('active');
+        document.querySelectorAll('.accordion-header').forEach(h => {
+          h.classList.remove('active');
+          h.querySelector('.icon').textContent = '+';
+          h.nextElementSibling.style.display = 'none';
+        });
+        if (!isActive) {
+          header.classList.add('active');
+          header.querySelector('.icon').textContent = '−';
+          header.nextElementSibling.style.display = 'block';
+        }
+      });
+    });
+  </script>
+
+<script>
+  const minBid = parseFloat("<%= lot.currentPrice + lot.minBidStep %>");
+  const bidInput = document.getElementById("bidAmount");
+  const submitBtn = document.getElementById("submitBtn");
+  const errorText = document.getElementById("bidError");
+
+  function validateBid() {
+    const value = parseFloat(bidInput.value);
+    if (isNaN(value) || value < minBid) {
+      submitBtn.disabled = true;
+      errorText.textContent = "Minimalna stawka to " + minBid + " zł";
+      return false;
+    } else {
+      submitBtn.disabled = false;
+      errorText.textContent = "";
+      return true;
+    }
+  }
+
+  bidInput?.addEventListener("input", validateBid);
+  validateBid();
+</script>
+
+<script>
+  // Стартовий кінець аукціону (беремо правильно: lot.endTime) і робимо змінним
+  let lotEndMs = Date.parse("<%= lot.endTime.toISOString() %>");
+  const timerEl = document.getElementById("timer");
+
+  function updateTimer() {
+    const now = Date.now();
+    const distance = Math.max(0, lotEndMs - now);
+
+    if (distance <= 0) {
+      if (timerEl) timerEl.innerText = "Licytacja zakończona";
+      return;
+    }
+
+    const days = Math.floor(distance / 86400000);
+    const hours = Math.floor((distance % 86400000) / 3600000);
+    const minutes = Math.floor((distance % 3600000) / 60000);
+    const seconds = Math.floor((distance % 60000) / 1000);
+
+    const parts = [];
+    if (days > 0) parts.push(days + "d");
+    if (hours > 0 || days > 0) parts.push(hours + "h");
+    parts.push(minutes + "m");
+    parts.push(seconds + "s");
+
+    if (timerEl) timerEl.innerText = parts.join(" ");
+  }
+
+  updateTimer();
+  const _lotTimerInt = setInterval(updateTimer, 1000);
+
+  // Легка підсвітка, щоб було видно подовження
+  function flash(el) {
+    if (!el) return;
+    el.style.transition = "background 0.2s";
+    el.style.background = "#ffe69b";
+    setTimeout(() => el.style.background = "transparent", 300);
+  }
+
+  // ЦЮ функцію викличемо після ставки, якщо сервер подовжив час
+  window.__setLotEndMs = function (isoString) {
+    lotEndMs = Date.parse(isoString);
+    flash(timerEl);
+  };
+</script>
+
+
+  
+
+<script>
+  /*
+    Focus helper (mobile + desktop):
+    - Прокручує ДО найближчих скрол-контейнерів (не лише window).
+    - Враховує липкий header.
+    - На мобілці додає нижній відступ під клавіатуру, якщо є visualViewport.
+  */
+  (function () {
+    const vv = window.visualViewport || null;
+  
+    const HEADER_SELECTORS = ['[data-header]', '.site-header', '.header', '.main-header'];
+    const isEditable = (el) =>
+      el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+  
+    function findHeaderBottom() {
+      for (const sel of HEADER_SELECTORS) {
+        const h = document.querySelector(sel);
+        if (h) { const r = h.getBoundingClientRect(); return Math.max(0, r.bottom); }
+      }
+      return 0;
+    }
+  
+    function listScrollContainers(el) {
+      const arr = [];
+      let cur = el && el.parentElement;
+      while (cur && cur !== document.body) {
+        const cs = getComputedStyle(cur);
+        const oy = cs.overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && cur.scrollHeight > cur.clientHeight) arr.push(cur);
+        cur = cur.parentElement;
+      }
+      // window / документ наприкінці
+      arr.push(document.scrollingElement || document.documentElement);
+      return arr;
+    }
+  
+    // мобільний відступ під клавіатуру
+    function softKbHeight() {
+      if (!vv) return 0;
+      const h = window.innerHeight - vv.height - vv.offsetTop;
+      return h > 60 ? h : 0;
+    }
+    function setBottomPadding(px) {
+      document.body.style.paddingBottom = px ? (px + 8) + 'px' : '';
+    }
+  
+    let active = null;
+    let rafId = 0;
+  
+    function ensureVisible() {
+      if (!active) return;
+  
+      const headerBottom = findHeaderBottom() + 8;
+      const rect = active.getBoundingClientRect();
+  
+      // під клавіатуру — лише якщо вона є
+      const kb = softKbHeight();
+      setBottomPadding(kb);
+  
+      // межі “безпечної” області (нижня межа — для мобілки через visualViewport)
+      const vpHeight = vv ? vv.height : window.innerHeight;
+      const safeBottom = vpHeight - 12;
+  
+      // скільки треба прокрутити
+      let delta = 0;
+      if (rect.bottom > safeBottom) delta = rect.bottom - safeBottom;
+      else if (rect.top < headerBottom) delta = rect.top - headerBottom;
+  
+      if (!delta) return;
+  
+      // Прокручуємо усі релевантні контейнери
+      const containers = listScrollContainers(active);
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        containers.forEach(scroller => {
+          if (scroller === document.documentElement || scroller === document.body || scroller === document.scrollingElement) {
+            window.scrollBy({ top: delta, left: 0, behavior: 'auto' });
+          } else {
+            scroller.scrollTop += delta;
+          }
+        });
+      });
+    }
+  
+    document.addEventListener('focusin', (e) => {
+      if (!isEditable(e.target)) return;
+      active = e.target;
+      setTimeout(ensureVisible, 0);
+    }, { passive: true });
+  
+    document.addEventListener('focusout', (e) => {
+      if (e.target === active) {
+        active = null;
+        setTimeout(() => setBottomPadding(0), 50);
+      }
+    }, { passive: true });
+  
+    if (vv) {
+      vv.addEventListener('resize', () => { setTimeout(ensureVisible, 0); });
+      vv.addEventListener('scroll',  () => { setTimeout(ensureVisible, 0); });
+    }
+  })();
+  </script>
+
+<style>
+
+/* Банер-підказка над кнопками ставок */
+[hidden]{display:none!important;}
+.agree-notice{margin:12px 0;padding:10px 12px;border:1px solid #f3c1c1;background:#fff6f6;border-radius:8px}
+@keyframes agreeFlash{0%,100%{box-shadow:none}50%{box-shadow:0 0 0 3px rgba(255,0,0,.25)}}
+.agree-notice.flash{animation:agreeFlash .6s ease 1}
+
+/* === Ізольована модалка (класи agr-*) === */
+.agr-overlay{
+  position:fixed; inset:0; z-index:100000;
+  display:grid; place-items:center; background:rgba(0,0,0,.45);
+}
+.agr-card{
+  width:min(640px,94vw); max-height:90vh;
+  background:#fff; border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,.25);
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.agr-card, .agr-card *{ box-sizing:border-box; } /* щоб нічого не “роз’їжджалось” */
+
+.agr-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #eee}
+.agr-header h3{margin:0;font-size:18px}
+.agr-close{appearance:none;background:none;border:0;font-size:22px;line-height:1;cursor:pointer}
+
+.agr-body{padding:14px 16px;overflow:auto;flex:1}
+.agr-body p{margin:8px 0}
+.agr-body ol{margin:8px 0 0 18px}
+.agr-note{font-size:12px;color:#666;margin-top:8px}
+
+.agr-actions{
+  position:sticky; bottom:0; display:flex; gap:10px;
+  padding:12px 16px; border-top:1px solid #eee; background:#fff; justify-content:flex-end;
+}
+
+.agr-btn{
+  appearance:none; display:inline-flex; align-items:center; justify-content:center;
+  padding:10px 14px; border-radius:8px; border:1px solid transparent; cursor:pointer; line-height:1.2;
+  font:inherit; text-decoration:none; user-select:none;
+}
+.agr-btn--primary{background:#003366;color:#fff}
+.agr-btn--light{background:#f5f5f5;color:#111}
+.btn-rules {
+    background-color: white !important;
+    color: black !important;
+    border: 3px solid green !important;
+    padding: 10px 20px;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 15px;
+}
+
+.btn-rules:hover {
+    background-color: #f5f5f5 !important;
+}
+
+/* Ефект миготіння */
+.flash {
+    animation: flashAnim 0.7s ease-in-out 2;
+}
+
+@keyframes flashAnim {
+    0%, 100% { background-color: white; }
+    50% { background-color: #d4edda; }
+}
+@media (max-width:768px){
+  .agr-actions{justify-content:center; flex-wrap:wrap}
+}
+
+@media (max-width: 768px) {
+
+
+.bid-form-wrapper input[type="number"],
+.bid-form-wrapper input[type="hidden"],
+.bid-form-wrapper button.bid-button {
+  width: 70%; /* або 85%, можна підправити */
+}
+
+#bidForm {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+#bidForm input[type="number"] {
+  flex: 1;
+  max-width: 180px;
+  padding: 10px;
+  border-radius: 6px;
+  font-size: 16px;
+}
+
+#bidForm button {
+  padding: 12px 20px;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+#autoBidForm {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+#autoBidForm input[type="number"] {
+  flex: 1;
+  max-width: 180px;
+  padding: 10px;
+  border-radius: 6px;
+  font-size: 16px;
+}
+
+#autoBidForm button {
+  padding: 16px;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+}
+
+  @media (min-width: 769px) {
+.back-button-wrapper {
+    margin-top: 30px;
+  }
+  
+  .bid-form-wrapper input[type="number"],
+.bid-form-wrapper input[type="hidden"],
+.bid-form-wrapper button.bid-button {
+  width: 30%; /* або 85%, можна підправити */
+  max-width: 400px;
+  font-size: 13px;
+}
+
+.bidForm {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.idForm input[type="number"] {
+  flex: 1;
+  max-width: 180px;
+  padding: 10px;
+  border-radius: 6px;
+  font-size: 10px;
+}
+
+.bidForm button {
+  padding: 12px 20px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.autoBidForm {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.autoBidForm input[type="number"] {
+  flex: 1;
+  max-width: 180px;
+  padding: 16px;
+  border-radius: 6px;
+  font-size: 10px;
+}
+
+.autoBidForm button {
+  padding: 16px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+
+  }
+  .winner-pending {
+  background-color: #f0f0f0;
+  color: #666;
+}
+.winner-green {
+  background-color: #d4edda;
+  color: #155724;
+}
+.winner-red {
+  background-color: #f8d7da;
+  color: #721c24;
+}
+ .auto-bid-message {
+    display: none;
+    text-align: center;
+    margin: 15px auto;
+    padding: 10px;
+    border-radius: 6px;
+    font-weight: bold;
+    max-width: 400px;
+    background: #fff3cd;
+    color: #856404;
+    border: 1px solid #f5c6cb;
+}
+
+.auto-bid-message.show {
+    display: block;
+}
+
+.flash {
+    animation: flashAnim 0.5s linear 2;
+}
+
+@keyframes flashAnim {
+    0% { opacity: 1; }
+    50% { opacity: 0.2; }
+    100% { opacity: 1; }
+}
+</style>
+
+<!-- Кнопка "вгору" -->
+<button id="scrollToTopBtn" title="Do góry">↑</button>
+
+
+
+
+<!-- Скрипт -->
+<script>
+  window.onscroll = function() {
+    const btn = document.getElementById("scrollToTopBtn");
+    if (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300) {
+      btn.style.display = "block";
+    } else {
+      btn.style.display = "none";
+    }
+  };
+
+  document.getElementById("scrollToTopBtn").addEventListener("click", function() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+</script>
+
+
+<% if (similarLots && similarLots.length > 0) { %>
+  <div class="similar-lots-full1">
+    <h2>Podobne aukcje</h2>
+    <div class="carousel-wrapper">
+      <button class="carousel-btn left" onclick="scrollCarousel(-1)">&#10094;</button>
+
+      <div class="carousel-track" id="similarCarousel22" onscroll="updateScrollIndicator()">
+        <% similarLots.forEach(l => { %>
+          <div class="carousel-item">
+            <a href="/lots/<%= l._id %>">
+              <img src="<%= l.images?.[0] || '/img/no-image.jpg' %>" alt="Zdjęcie">
+              <h4><%= l.title %></h4>
+              <div class="price"><%= l.currentPrice %> zł</div>
+              <div class="countdown333" data-endtime="<%= lot.endTime.toISOString() %>">
+                <span class="days">00</span>d
+                <span class="hours">00</span>h
+                <span class="minutes">00</span>m
+                <span class="seconds">00</span>s
+              </div>            </a>
+          </div>
+        <% }) %>
+      </div>
+
+            <!-- 🔽 Індикатор прокрутки -->
+            <div class="carousel-scroll-indicator22">
+              <div class="carousel-scroll-progress22" id="scrollIndicatorBar1"></div>
+            </div>
+      
+            <button class="carousel-btn right" onclick="scrollCarousel(1)">&#10095;</button>
+          </div>
+        </div>
+      <% } %>
+      <script>
+        function updateCountdowns() {
+          const countdowns = document.querySelectorAll('.countdown333');
+          countdowns.forEach(cd => {
+            const endTime = new Date(cd.getAttribute('data-endtime'));
+            const now = new Date();
+            const diff = endTime - now;
+      
+            if (diff > 0) {
+              const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+              const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+              const minutes = Math.floor((diff / 1000 / 60) % 60);
+              const seconds = Math.floor((diff / 1000) % 60);
+      
+              cd.querySelector('.days').textContent = days.toString().padStart(2, '0');
+              cd.querySelector('.hours').textContent = hours.toString().padStart(2, '0');
+              cd.querySelector('.minutes').textContent = minutes.toString().padStart(2, '0');
+              cd.querySelector('.seconds').textContent = seconds.toString().padStart(2, '0');
+            } else {
+              cd.innerHTML = "Zakończona";
+            }
+          });
+        }
+      
+        setInterval(updateCountdowns, 1000);
+        document.addEventListener('DOMContentLoaded', updateCountdowns);
+      </script>
+
+<style>
+  .lot-meta h1 {
+  font-size: 20px;              /* зменшений розмір */
+  font-weight: 600;             /* напівжирний, але не надто */
+  color: #1a1a1a;               /* глибокий темно-сірий, професійний */
+  line-height: 1.3;             /* трохи щільніше */
+  margin-bottom: 12px;          /* відступ від наступного блоку */
+  text-transform: none;         /* зберігаємо великі та малі літери */
+  word-break: break-word;       /* перенос довгих слів */
+}
+
+.lot-meta .info-tag {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.lot-meta .tag-label {
+  font-weight: 500;
+  color: #333;
+}
+
+.lot-meta .tag-value {
+  font-weight: 600;
+  color: #000;
+}
+
+.lot-meta .tag-value.orange {
+  color: #e67e22;
+}
+
+.lot-meta .tag-value.grey {
+  color: #555;
+}
+    .lot-image-slider {
+    position: relative;
+    width: 100%;
+    height: auto;
+  }
+  
+  .lot-image-slider img {
+    width: 100%;
+    border-radius: 10px;
+    object-fit: cover;
+    display: block;
+  }
+  
+  .slider-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background-color: rgba(255, 255, 255, 0.086); /* напівпрозорий чорний */
+    color: #000000;
+    border: none;
+    font-size: 40px;
+    width: 48px;
+    height: 48px;
+    border-radius: 60%;
+    cursor: pointer;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s ease;
+  }
+  
+  .slider-btn:hover {
+    background-color: rgba(0, 0, 0, 0.074);
+  }
+  
+  .slider-btn.prev {
+    left: -3px;
+  }
+  
+  .slider-btn.next {
+    right: -3px;
+  }
+  @media (min-width: 769px) {
+    .carousel-item .countdown333 {
+  font-size: 12px;
+  color: #ff6600;
+  margin-top: 4px;
+  font-weight: bold;
+}
+.similar-lots-full1 {
+  width: 100%;
+  padding: 30px 0;
+  background: #ffffff;
+  border-top: 1px solid #ffffff;
+  text-align: center;
+}
+
+.similar-lots-full1 h2 {
+  font-size: 24px;
+  margin-bottom: 20px;
+}
+
+.carousel-wrapper {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.carousel-track {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  padding: 0 60px;
+  width: auto;
+  min-width: 100%;
+  scrollbar-width: none; /* Firefox */
+}
+
+.carousel-track::-webkit-scrollbar {
+  display: none; /* Chrome, Safari */
+}
+
+.carousel-item {
+  flex: 0 0 240px;
+  background: #fff;
+  border: 1px solid #ffffff;
+  border-radius: 6px;
+  padding: 10px;
+  scroll-snap-align: start;
+  transition: transform 0.3s ease;
+}
+
+.carousel-item a {
+  text-decoration: none;
+  color: inherit;
+}
+
+.carousel-item img {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.carousel-item h4 {
+  font-size: 16px;
+  margin: 10px 0 5px;
+  color: #003366;
+}
+
+
+.carousel-item .price {
+  font-weight: bold;
+  color: #28a745;
+}
+
+.carousel-item .end-time {
+  font-size: 12px;
+  color: #666;
+}
+
+.carousel-scroll-indicator22 {
+  height: 4px;
+  width: 100%;
+  background: #eee;
+  border-radius: 2px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+
+.carousel-scroll-progress22 {
+  height: 100%;
+  width: 10%; /* 🟠 Початкове заповнення */
+  background: #f57600;
+  transition: width 0.2s ease;
+}
+.carousel-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background-color: #ff6600;
+  color: white;
+  font-size: 24px;
+  border: none;
+  padding: 10px;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 10;
+}
+.carousel-btn.left {
+  left: 10px;
+}
+.carousel-btn.right {
+  right: 10px;
+}
+
+.similar-lots-full {
+  display: none;
+}
+  }
+/* Якщо ширина екрана <= 768px — мобілка */
+@media screen and (max-width: 768px) {
+  .similar-lots-full1 {
+    display: none;
+  }
+  .similar-lots-full {
+    display: block;
+  }
+}
+</style>
+
+<script>
+  function scrollCarousel(direction) {
+    const track = document.getElementById('similarCarousel22');
+    const scrollAmount = 300;
+    track.scrollBy({ left: direction * scrollAmount, behavior: 'smooth' });
+  }
+</script>
+
+
+<script>
+
+  function updateScrollIndicator() {
+  const track = document.getElementById('similarCarousel22');
+  const indicator = document.getElementById('scrollIndicatorBar1');
+
+  const scrollLeft = track.scrollLeft;
+  const scrollWidth = track.scrollWidth - track.clientWidth;
+  const percent = scrollWidth > 0 ? (scrollLeft / scrollWidth) * 100 : 0;
+  indicator.style.width = `${Math.max(percent, 10)}%`; // 🟠 не менше 10%
+}
+
+  // При завантаженні оновити індикатор
+  window.addEventListener('load', updateScrollIndicator);
+</script>
+
+
+<script>
+  (function(){
+    const modal = document.getElementById('agreementModal');
+    const showBtn = document.getElementById('showAgreementModal');
+    const closeBtn = modal ? modal.querySelector('.agr-close') : null;   // ← оновлено
+    const cancelBtn = document.getElementById('cancelAgreementBtn');
+    const toggleFull = document.getElementById('toggleFullRules');
+    const fullBox = document.getElementById('agreementFull');
+    const agreeBtn = document.getElementById('agreeRulesBtn');
+    const agreeCheckbox = document.getElementById('agreeCheckbox');
+    const notice = document.getElementById('agreeNotice');
+    const lotId = "<%= lot._id %>";
+  
+    function openModal(){ if(!modal) return; modal.hidden=false; document.documentElement.style.overflow='hidden'; document.body.style.overflow='hidden'; }
+    function closeModal(){ if(!modal) return; modal.hidden=true; document.documentElement.style.overflow=''; document.body.style.overflow=''; }
+  
+    if (modal) modal.hidden = true;
+    if (notice) notice.hidden = true;
+  
+    if (showBtn) showBtn.addEventListener('click', openModal);
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+    if (modal) modal.addEventListener('click', (e)=>{ if (e.target === modal) closeModal(); });
+  
+    if (toggleFull && fullBox){
+      toggleFull.addEventListener('click', ()=>{
+        const shown = fullBox.style.display !== 'none';
+        fullBox.style.display = shown ? 'none' : 'block';
+        toggleFull.textContent = shown ? '📜 Przeczytaj w całości' : '▼ Schowaj pełny tekst';
+      });
+    }
+  
+    if (agreeBtn){
+      agreeBtn.addEventListener('click', async ()=>{
+        try {
+          const r = await fetch(`/agreements/<%= lot._id %>`, { method:'POST', headers:{ 'Accept':'application/json' } });
+          const j = await r.json().catch(()=> ({}));
+          if (!r.ok || !j?.success) throw new Error('save_failed');
+
+          if (agreeCheckbox) agreeCheckbox.checked = true;
+          if (notice) notice.hidden = true;
+          closeModal();
+        } catch (_) {
+          alert('Nie udało się zapisać akceptacji. Spróbuj ponownie.');
+        }
+      });
+    }
+  })();
+  </script>
+  
+  
+
+<script>
+  /*
+    Desktop-only anti-jump для полів ставок:
+    - блокує будь-який автоскрол протягом короткого вікна при фокусі
+    - не чіпає мобільні (телефони/планшети)
+  */
+  (function(){
+    const isDesktop = window.matchMedia('(pointer:fine)').matches && !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    if (!isDesktop) return;
+  
+    const ids = ['bidAmount','maxAutoBidAmount'];
+  
+    function savePos(){ return { x: window.pageXOffset || 0, y: window.pageYOffset || 0 }; }
+    function restorePos(p){ window.scrollTo(p.x, p.y); }
+  
+    // На короткий час "завмираємо" скрол: відкатуємо будь-яке прокручування
+    function freezeScrollFor(ms){
+      const start = Date.now();
+      const end = start + ms;
+      const pos = savePos();
+  
+      // 1) Відкат будь-якого скролу, що стався
+      function onScroll(){
+        if (Date.now() < end) restorePos(pos);
+        else window.removeEventListener('scroll', onScroll, {capture:true});
+      }
+      window.addEventListener('scroll', onScroll, {passive:true, capture:true});
+  
+      // 2) Тимчасово знешкоджуємо scrollIntoView (деякі бібліотеки викликають його на focus)
+      const origSIV = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function(){ /* no-op (тимчасово) */ };
+  
+      // Повернути все назад
+      setTimeout(() => {
+        Element.prototype.scrollIntoView = origSIV;
+        window.removeEventListener('scroll', onScroll, {capture:true});
+      }, ms + 50);
+  
+      // На старті одразу повертаємо позицію — якщо щось встигло підскролити
+      restorePos(pos);
+    }
+  
+    function focusNoScroll(el){
+      const pos = savePos();
+      try { el.focus({ preventScroll:true }); } catch(_) { el.focus(); }
+      // каретка в кінець (зручно для number на десктопі)
+      try {
+        const v = el.value || '';
+        el.setSelectionRange(v.length, v.length);
+      } catch(_) {}
+      restorePos(pos);
+    }
+  
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+  
+      // Клік мишею
+      el.addEventListener('mousedown', (e) => {
+        if (document.activeElement === el) return; // вже у фокусі — нічого
+        e.preventDefault();            // блокуємо нативний фокус, що тягне скрол
+        freezeScrollFor(350);          // тримаємо позицію ~0.35s
+        focusNoScroll(el);             // ставимо фокус без скролу
+      });
+  
+      // Фокус з клавіатури (Tab) або скриптом
+      el.addEventListener('focus', () => {
+        freezeScrollFor(300);
+        // ще раз гарантуємо відсутність стрибка, якщо фокус прийшов іншим шляхом
+        setTimeout(() => {
+          const pos = savePos();
+          restorePos(pos);
+        }, 0);
+      });
+    });
+  })();
+  </script>
+  
+<script>
+  function scrollAndFlashAgreeNotice(){
+    const notice = document.getElementById('agreeNotice');
+    const button = notice?.querySelector('.flash-target');
+    if (!notice || !button) return;
+  
+    notice.hidden = false;
+    button.classList.remove('flash');
+    void button.offsetWidth; // перезапуск анімації
+    button.classList.add('flash');
+  
+    setTimeout(() => button.classList.remove('flash'), 700);
+    button.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  </script>
+  
+  
+  <script>
+    async function toggleFavorite(lotId, button) {
+      try {
+        const res = await fetch(`/favorites/toggle/${lotId}`, {
+          method: 'POST'
+        });
+  
+        const data = await res.json();
+  
+        if (data.error === 'not_logged_in') {
+          showMessage('Musisz być zalogowany, aby dodać do ulubionych.');
+          return;
+        }
+  
+        if (data.success) {
+          button.classList.toggle('active'); // змінює колір
+          showMessage(data.message || 'Zmieniono status ulubionego!');
+        }
+      } catch (err) {
+        console.error(err);
+        showMessage('Wystąpił błąd serwera.');
+      }
+    }
+  
+    function showMessage(msg) {
+      const alert = document.createElement('div');
+      alert.innerText = msg;
+      alert.style.position = 'fixed';
+      alert.style.top = '20px';
+      alert.style.left = '50%';
+      alert.style.transform = 'translateX(-50%)';
+      alert.style.backgroundColor = '#F57600';
+      alert.style.color = 'white';
+      alert.style.padding = '10px 20px';
+      alert.style.borderRadius = '8px';
+      alert.style.zIndex = '1000';
+      document.body.appendChild(alert);
+      setTimeout(() => alert.remove(), 3000);
+    }
+  </script>
+  
+  <script>
+    function __safeReload() {
+      const holdUntil = window.__bidGuardHoldReloadUntil || 0;
+      const now = Date.now();
+      const wait = Math.max(0, holdUntil - now);
+      if (wait > 0) setTimeout(() => location.reload(), wait);
+      else location.reload();
+    }
+  </script>
+
+  <script>
+    (function () {
+      // === 1) Парсер стартових значень з EJS (на випадок дуже старої вкладки)
+      function readGuardFromJson() {
+        try {
+          const raw = document.getElementById('bid-guard-data')?.textContent || '{}';
+          const cfg = JSON.parse(raw);
+          const toBool = (v) => v === true || v === 'true';
+          return {
+            isAuthenticated: toBool(cfg.isAuthenticated),
+            isBanned: !!cfg.isBanned,
+            isBiddingBlocked: !!cfg.isBiddingBlocked,
+  
+            requirePaymentMethod: !!cfg.requirePaymentMethod,
+            hasPaymentMethod: !!cfg.hasPaymentMethod,
+  
+            requireBalance: !!cfg.requireBalance,
+            minBalance: Number.isFinite(cfg.minBalance) ? Number(cfg.minBalance) : 20,
+            balance: Number.isFinite(cfg.balance) ? Number(cfg.balance) : 0
+          };
+        } catch (_) {
+          return {
+            isAuthenticated: false,
+            isBanned: false,
+            isBiddingBlocked: false,
+            requirePaymentMethod: false,
+            hasPaymentMethod: false,
+            requireBalance: false,
+            minBalance: 20,
+            balance: 0
+          };
+        }
+      }
+  
+      // === 2) Стан guard (живий)
+      const state = { cfg: readGuardFromJson() };
+  
+      async function reloadFromServer() {
+        try {
+          const res = await fetch('/api/bid-guard', { headers: { 'Accept': 'application/json' } });
+          if (!res.ok) return state.cfg;
+          const fresh = await res.json();
+          state.cfg = { ...state.cfg, ...fresh };
+        } catch (_) { /* no-op */ }
+        return state.cfg;
+      }
+  
+      // === 3) Показ повідомлень
+      const BID_BLOCK_MSG = 'Masz ograniczony dostęp do licytacji. Skontaktuj się z pomocą, aby dowiedzieć się więcej.';
+  
+      function showBlocked(msg) {
+        if (typeof showBidBlocked === 'function') return showBidBlocked(msg || BID_BLOCK_MSG);
+        alert(msg || BID_BLOCK_MSG);
+      }
+  // ⬇️ Хелпер: скільки тримати повідомлення на екрані
+  const __BALANCE_HOLD_MS = 4000;
+
+  function showBalanceBlocked(minBalance, balance, href) {
+    const url = href || '/payments';
+    let el = document.getElementById('bidBlockedMessage');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'bidBlockedMessage';
+      el.className = 'bid-block-message';
+      document.body.appendChild(el);
+    }
+
+    // ⬇️ Поставимо "замок" на reload на 4с (іншим кодом перевірятимемо цю мітку)
+    window.__bidGuardHoldReloadUntil = Date.now() + __BALANCE_HOLD_MS;
+
+    el.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center">
+        <span>
+          Nie możesz licytować. Twoje saldo to <strong>${Number(balance).toFixed(2)} zł</strong>
+          (wymagane minimum <strong>${Number(minBalance).toFixed(2)} zł</strong>).
+        </span>
+        <button type="button" id="bbm-topup"
+          style="padding:8px 12px;border:0;border-radius:6px;font-weight:700;cursor:pointer;background:#003366;color:#fff">
+          Doładuj saldo
+        </button>
+        <button type="button" id="bbm-close"
+          aria-label="Zamknij"
+          style="padding:6px 10px;border:0;border-radius:6px;cursor:pointer;background:#eee">
+          ×
+        </button>
+      </div>
+    `;
+
+    el.hidden = false;
+    el.classList.add('show');
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    // кнопки
+    el.querySelector('#bbm-topup')?.addEventListener('click', () => {
+  try {
+    // запам'ятати звідки прийшли (на випадок, якщо query не передасться)
+    sessionStorage.setItem('returnToLot', location.pathname + location.search);
+  } catch (_) {}
+
+  // будуємо URL /payments?returnTo=/lots/....
+  const next = new URL((href || '/payments'), location.origin);
+  const backUrl = location.pathname + location.search; // поточний лот
+  next.searchParams.set('returnTo', backUrl);
+
+  // перехід
+  window.location.href = next.pathname + next.search + next.hash;
+});
+    el.querySelector('#bbm-close')?.addEventListener('click', () => {
+      el.classList.remove('show');
+      el.hidden = true;
+    });
+
+    // ⬇️ Автоприховування через 4с (щоб було достатньо часу прочитати)
+    clearTimeout(el.__hideTimer);
+    el.__hideTimer = setTimeout(() => {
+      el.classList.remove('show');
+      el.hidden = true;
+    }, __BALANCE_HOLD_MS);
+  }
+
+    // ⬇️ ОНОВЛЕНА перевірка перед ставкою
+    async function guardBeforeBid(e, btn) {
+      const form = btn.closest('form');
+      if (!form) return true;
+
+      // 0) Якщо НЕ залогінений — нехай працює існуюча логіка (alert/redirect у твоєму іншому коді)
+      if (!state.cfg.isAuthenticated) return true;
+
+      // 0.1) Якщо існує чекбокс згоди і він НЕ позначений — спочатку погодь умови
+      const agreeCheckbox = document.getElementById('agreeCheckbox');
+      if (agreeCheckbox && !agreeCheckbox.checked) {
+        e.preventDefault();
+        if (typeof scrollAndFlashAgreeNotice === 'function') {
+          scrollAndFlashAgreeNotice();
+        } else {
+          alert('Wymagana akceptacja warunków przed licytacją.');
+        }
+        return false;
+      }
+
+      // 1) Бан/блок лічитації
+      if (state.cfg.isBanned || state.cfg.isBiddingBlocked) {
+        e.preventDefault();
+        showBlocked();
+        return false;
+      }
+
+      // 2) Метод оплати
+      if (state.cfg.requirePaymentMethod && !state.cfg.hasPaymentMethod) {
+        await reloadFromServer();
+        if (state.cfg.requirePaymentMethod && !state.cfg.hasPaymentMethod) {
+          e.preventDefault();
+          showBlocked('Aby licytować, dodaj metodę płatności w „Płatności”.');
+          return false;
+        }
+      }
+
+      // 3) Мінімальний баланс
+      if (state.cfg.requireBalance && state.cfg.balance < state.cfg.minBalance) {
+        await reloadFromServer();
+        if (state.cfg.requireBalance && state.cfg.balance < state.cfg.minBalance) {
+          e.preventDefault();
+          showBalanceBlocked(state.cfg.minBalance, state.cfg.balance, '/payments');
+          return false;
+        }
+      }
+
+      // 4) Якщо все ОК — дозволяємо submit
+      return true;
+    }
+
+    function attachGuards() {
+      document.querySelectorAll('.bid-button').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          const ok = await guardBeforeBid(e, btn);
+          if (!ok) return;
+        });
+      });
+    }
+
+      // === 5) Оновлюєм стан, коли повертаємось у вкладку
+      window.addEventListener('focus', reloadFromServer);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reloadFromServer(); });
+  
+      // === 6) Публічне API (щоб інші скрипти могли оновити баланс)
+      window.__bidGuard = {
+        get cfg() { return state.cfg; },
+        reload: reloadFromServer,
+        updateBalance(newBal) {
+          const n = Number(newBal);
+          if (Number.isFinite(n)) state.cfg.balance = n;
+        }
+      };
+  
+      // старт
+      attachGuards();
+    })();
+  </script>
+  

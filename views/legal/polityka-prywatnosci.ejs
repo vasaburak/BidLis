@@ -1,0 +1,97 @@
+<%- include('../partials/header') %>
+<main class="legal-page container">
+  <h1>Polityka prywatności – BidLis.pl</h1>
+  <p class="legal-meta">Ostatnia aktualizacja: <%= updatedAt %></p>
+
+  <h2>1. Administrator danych</h2>
+  <p>
+    Administratorem danych jest <b><%= settings.companyName || 'BidLis sp. z o.o.' %></b>, <%= settings.companyAddress || 'Warszawa, Polska' %>, e-mail: <a href="mailto:<%= settings.supportEmail || 'kontakt@bidlis.pl' %>"><%= settings.supportEmail || 'kontakt@bidlis.pl' %></a>.
+  </p>
+
+  <h2>2. Zakres danych i źródła</h2>
+  <p>Przetwarzamy dane przekazane przez Ciebie (rejestracja, licytacje, płatności, kontakt) oraz dane techniczne (logi, adres IP, identyfikatory urządzenia, cookies/SDK).</p>
+
+  <h2>3. Cele i podstawy prawne (art. 6 RODO)</h2>
+  <ul>
+    <li>Realizacja umowy i obsługa konta/aukcji/płatności – art. 6 ust.1 lit. b.</li>
+    <li>Obowiązki prawne (księgowe, podatkowe, AML/KYC) – art. 6 ust.1 lit. c.</li>
+    <li>Prawnie uzasadniony interes Administratora: bezpieczeństwo, dochodzenie roszczeń, zapobieganie nadużyciom, analityka serwisu, marketing własny – art. 6 ust.1 lit. f.</li>
+    <li>Na podstawie zgody: newsletter, wybrane ciasteczka marketingowe – art. 6 ust.1 lit. a (możesz wycofać w dowolnym momencie).</li>
+  </ul>
+
+  <h2>4. Odbiorcy danych</h2>
+  <p>Podmioty przetwarzające: dostawcy hostingu, płatności (np. Przelewy24, PayPal), narzędzia komunikacji (np. e-mail/SMS, LiveChat), analityka i bezpieczeństwo, firmy kurierskie (gdy my jako sprzedawca). Dane udostępniamy organom uprawnionym na podstawie prawa.</p>
+
+  <h2>5. Przekazywanie poza EOG</h2>
+  <p>Jeżeli dostawca działa poza EOG, zapewniamy odpowiednie zabezpieczenia (np. standardowe klauzule umowne). Kopię zabezpieczeń możesz uzyskać, kontaktując się z nami.</p>
+
+  <h2>6. Okresy przechowywania</h2>
+  <ul>
+    <li>Konto i dane transakcyjne – przez czas trwania umowy oraz do upływu terminów przedawnienia roszczeń.</li>
+    <li>Dokumenty księgowe – zgodnie z przepisami (co do zasady min. 5 lat).</li>
+    <li>Logi bezpieczeństwa – zwykle do 12 miesięcy, chyba że przepisy lub uzasadnione interesy stanowią inaczej.</li>
+  </ul>
+
+  <h2>7. Twoje prawa</h2>
+  <p>Masz prawo dostępu, sprostowania, usunięcia („bycia zapomnianym”), ograniczenia, przenoszenia danych, sprzeciwu wobec przetwarzania opartego na art. 6 ust.1 lit. f, cofnięcia zgody w dowolnym momencie. Skarga: Prezes UODO.</p>
+
+  <h2>8. Profilowanie i zautomatyzowane decyzje</h2>
+  <p>Możemy stosować ograniczone profilowanie w celach bezpieczeństwa (wykrywanie nadużyć/ryzyka), personalizacji i rekomendacji. Nie podejmujemy decyzji wywołujących skutki prawne wyłącznie na podstawie zautomatyzowanego przetwarzania bez udziału człowieka.</p>
+
+  <h2>9. Pliki cookie</h2>
+  <p>Korzystamy z niezbędnych cookies (wymagane do działania serwisu) oraz – za zgodą – analitycznych i marketingowych. Szczegóły w <a href="/cookies">Polityce cookies</a>. Preferencje możesz zmienić w panelu cookies i ustawieniach przeglądarki.</p>
+
+  <h2>10. Dobrowolność podania danych</h2>
+  <p>Podanie danych jest dobrowolne, ale niezbędne do założenia konta i udziału w aukcjach. W przypadkach AML/KYC brak danych może uniemożliwić świadczenie usług.</p>
+
+  <h2>11. Kontakt</h2>
+  <p>W sprawach danych osobowych: <a href="mailto:<%= settings.dpoEmail || settings.supportEmail || 'kontakt@bidlis.pl' %>"><%= settings.dpoEmail || settings.supportEmail || 'kontakt@bidlis.pl' %></a></p>
+</main>
+
+<style>.legal-page{max-width:920px;margin:30px auto;padding:0 16px}.legal-meta{color:#666;font-size:13px;margin:-6px 0 16px}</style>
+<style>
+    /* Ізоляція стилів лише в межах .legal-page */
+    .legal-page{
+      max-width: 980px;
+      margin: 24px auto;
+      padding: 0 16px 48px;
+      background: #ffffff;              /* світлий фон */
+      position: relative;
+      z-index: 1;
+      color: #111827 !important;        /* темний текст за замовчуванням */
+    }
+    /* Примусово темний текст усім нащадкам (перебиваємо глобальні !important) */
+    .legal-page, .legal-page *{
+      color: #111827 !important;
+    }
+    .legal-page h1, .legal-page h2, .legal-page h3{
+      color: #003366 !important;        /* заголовки у корпоративному кольорі */
+    }
+    .legal-page .legal-meta{
+      color: #6b7280 !important;        /* сіра мета-інфо */
+      font-size: 13px;
+      margin: 4px 0 18px;
+      display: block;
+    }
+    .legal-page a{
+      color: #0a58ca !important;
+      text-decoration: underline;
+    }
+    .legal-page a:hover{ text-decoration: none; }
+  
+    .legal-page ul, .legal-page ol{
+      padding-left: 20px;
+      margin: 8px 0 14px;
+    }
+    .legal-page li{ margin: 4px 0; }
+  
+    /* Інфоблоки, якщо використовуєш у тексті */
+    .legal-callout{
+      background:#f9fafb;
+      border:1px solid #e5e7eb;
+      border-radius:8px;
+      padding:12px 14px;
+      margin:12px 0;
+    }
+  </style>
+<%- include('../partials/footer') %>

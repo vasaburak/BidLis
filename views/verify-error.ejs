@@ -1,0 +1,92 @@
+<%- include('partials/header') %>
+
+<title>Niepoprawny kod | BidLis</title>
+
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+    background-size: 300px;
+  }
+
+  main.error-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: calc(100vh - 180px);
+    padding: 40px 20px;
+    box-sizing: border-box;
+  }
+
+  .error-box {
+    background: rgba(255, 255, 255, 0.95);
+    padding: 35px;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    max-width: 420px;
+    width: 100%;
+    text-align: center;
+  }
+
+  .error-box h2 {
+    color: #c0392b;
+    margin-bottom: 15px;
+    font-size: 22px;
+  }
+
+  .error-box p {
+    color: #555;
+    font-size: 15px;
+    margin-bottom: 25px;
+  }
+
+  .error-box button,
+  .error-box a {
+    display: block;
+    width: 100%;
+    margin-bottom: 12px;
+    padding: 12px;
+    font-size: 15px;
+    font-weight: bold;
+    border-radius: 8px;
+    box-sizing: border-box;
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .error-box button {
+    background-color: #e67e22;
+    color: white;
+    border: none;
+    cursor: pointer;
+  }
+
+  .error-box button:hover {
+    background-color: #cf711f;
+  }
+
+  .error-box a {
+    color: #e67e22;
+    background: none;
+  }
+
+  .error-box a:hover {
+    text-decoration: underline;
+  }
+</style>
+
+<main class="error-wrapper">
+  <div class="error-box">
+    <h2>Niepoprawny kod</h2>
+    <p>Wprowadzony kod był nieprawidłowy. Sprawdź go ponownie lub wyślij nowy.</p>
+
+    <form method="POST" action="/resend-code">
+      <button type="submit">Wyślij kod ponownie</button>
+    </form>
+
+    <a href="/register">Zmień dane rejestracyjne</a>
+  </div>
+</main>
+
+<%- include('partials/footer') %>

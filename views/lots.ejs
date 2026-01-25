@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<div class="category-nav">
+  <a href="/category/Elektronika" class="<%= category === 'Elektronika' ? 'active' : '' %>">Elektronika</a>
+  <a href="/category/Dom i ogród" class="<%= category === 'Dom i ogród' ? 'active' : '' %>">Dom i ogród</a>
+  <a href="/category/Odzież" class="<%= category === 'Odzież' ? 'active' : '' %>">Odzież</a>
+  <a href="/category/Narzędzia" class="<%= category === 'Narzędzia' ? 'active' : '' %>">Narzędzia</a>
+  <a href="/category/Sport" class="<%= category === 'Sport' ? 'active' : '' %>">Sport</a>
+  <a href="/category/Zabawki" class="<%= category === 'Zabawki' ? 'active' : '' %>">Zabawki</a>
+  <a href="/category/Meble" class="<%= category === 'Meble' ? 'active' : '' %>">Meble</a>
+  <a href="/category/Dla dzieci" class="<%= category === 'Dla dzieci' ? 'active' : '' %>">Dla dzieci</a>
+</div>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>Активні лоти</title>
+  <div class="category-lots">
+    <% if (lots.length === 0) { %>
+      <p>Brak licytacji w tej kategorii.</p>
+    <% } else { %>
+      <% lots.forEach(lot => { %>
+        <div class="lot-card">
+          <img src="/uploads/<%= lot.images[0] %>" alt="lot">
+          <h3><%= lot.title %></h3>
+          <p><strong><%= lot.currentPrice %> zł</strong></p>
+          <a href="/lots/<%= lot._id %>" class="btn-small">Licytuj</a>
+        </div>
+      <% }) %>
+    <% } %>
+  </div>
+</head>
+<body>
+  <h1>Список активних лотів</h1>
+
+  <ul>
+    <% lots.forEach(lot => { %>
+      <li><strong><%= lot.title %></strong> – <%= lot.price %> PLN</li>
+    <% }) %>
+  </ul>
+
+  <a href="/">На головну</a>
+  <a href="/admin/view-lot/<%= lot._id %>">Zobacz</a>  
+
+  <!-- Кнопка "вгору" -->
+<button id="scrollToTopBtn" title="Do góry">↑</button>
+
+
+<!-- Скрипт -->
+<script>
+  window.onscroll = function() {
+    const btn = document.getElementById("scrollToTopBtn");
+    if (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300) {
+      btn.style.display = "block";
+    } else {
+      btn.style.display = "none";
+    }
+  };
+
+  document.getElementById("scrollToTopBtn").addEventListener("click", function() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+</script>
+</body>
+</html>

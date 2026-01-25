@@ -1,0 +1,548 @@
+
+<%- include('./partials/header') %>
+
+<div class="category-nav">
+    <a href="/lots" class="<%= typeof category === 'undefined' ? 'active' : '' %>">Wszystkie</a>
+    <a href="/category/Elektronika" class="<%= category === 'Elektronika' ? 'active' : '' %>">Elektronika</a>
+    <a href="/category/Dom i ogród" class="<%= category === 'Dom i ogród' ? 'active' : '' %>">Dom i ogród</a>
+    <a href="/category/Odzież" class="<%= category === 'Odzież' ? 'active' : '' %>">Odzież</a>
+    <a href="/category/Narzędzia" class="<%= category === 'Narzędzia' ? 'active' : '' %>">Narzędzia</a>
+    <a href="/category/Sport" class="<%= category === 'Sport' ? 'active' : '' %>">Sport</a>
+    <a href="/category/Zabawki" class="<%= category === 'Zabawki' ? 'active' : '' %>">Zabawki</a>
+    <a href="/category/Meble" class="<%= category === 'Meble' ? 'active' : '' %>">Meble</a>
+    <a href="/category/Dla dzieci" class="<%= category === 'Dla dzieci' ? 'active' : '' %>">Dla dzieci</a>
+    <a href="/category/<%= encodeURIComponent('Super') %>" class="<%= category === 'Super' ? 'active' : '' %>">Super aukcje</a>
+
+  </div>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      const sort = params.get('sort');
+      const condition = params.get('condition');
+    
+      document.querySelectorAll('.category-nav a').forEach(link => {
+        const baseHref = link.getAttribute('href').split('?')[0]; // Очистка
+        const newParams = new URLSearchParams();
+        if (sort) newParams.set('sort', sort);
+        if (condition) newParams.set('condition', condition);
+    
+        const newHref = newParams.toString() ? `${baseHref}?${newParams}` : baseHref;
+        link.setAttribute('href', newHref);
+      });
+    });
+    </script>
+
+  <div class="filter-dropdown-wrapper">
+    <button class="filter-main-btn" onclick="toggleFilterDropdown()" id="filterBtnText">
+      Filtry
+    </button>
+    <div class="filter-dropdown" id="mainFilterDropdown">
+        <div class="filter-option" data-sort="newlyPosted" onclick="applySort('newlyPosted', 'Najnowsze', this)">Najnowsze</div>
+        <div class="filter-option" data-sort="highestBid" onclick="applySort('highestBid', 'Najwyższa stawka', this)">Najwyższa stawka</div>
+        <div class="filter-option" data-sort="lowestBid" onclick="applySort('lowestBid', 'Najniższa stawka', this)">Najniższa stawka</div>
+        <div class="filter-option" data-sort="endTimeAsc" onclick="applySort('endTimeAsc', 'Kończące się wkrótce', this)">Kończące się wkrótce</div>
+        <div class="filter-option" data-sort="priceHighToLow" onclick="applySort('priceHighToLow', 'Cena detaliczna malejąco', this)">Cena detaliczna malejąco</div>
+        <div class="filter-option" data-sort="priceLowToHigh" onclick="applySort('priceLowToHigh', 'Cena detaliczna rosnąco', this)">Cena detaliczna rosnąco</div>
+        <div style="border-top: 1px solid #ccc; margin-top: 5px;"></div>
+        <div onclick="resetFilters()" style="color: red; font-weight: bold;">Wyczyść filtry</div>
+    </div>
+  </div>
+
+
+
+      
+
+<!-- ОДИН ПРАВИЛЬНИЙ БЛОК -->
+<div id="lotList">
+  <div class="category-lots">
+    <% lots.forEach(lot => { %>
+      <%- include('partials/lot-card', { lot, user }) %>
+    <% }) %>
+  </div>
+</div>
+
+
+
+<!-- Шаблон для зображень -->
+<script type="text/template" id="lot-images-json">
+  <%- JSON.stringify(lots.reduce((acc, lot) => {
+    acc[lot._id] = lot.images;
+    return acc;
+  }, {})) %>
+</script>
+
+<script>
+  let imageIndexes = {};
+  let lotImages = {};
+
+  function initScripts() {
+    // Завантажити зображення
+    lotImages = JSON.parse(document.getElementById('lot-images-json')?.textContent || '{}');
+    imageIndexes = {};
+    for (const lotId in lotImages) imageIndexes[lotId] = 0;
+
+    // Таймери
+    updateCountdowns();
+
+    // Кнопки улюбленого
+    document.querySelectorAll('.fav-buttonn').forEach(button => {
+      const match = button.getAttribute('onclick')?.match(/['"](.+?)['"]/);
+      if (match) {
+        const lotId = match[1];
+        button.onclick = () => toggleFavorite(lotId, button);
+      }
+    });
+  }
+
+  function nextImage(lotId) {
+    const images = lotImages[lotId];
+    if (!images || images.length === 0) return;
+    imageIndexes[lotId] = (imageIndexes[lotId] + 1) % images.length;
+    document.getElementById('slider-image-' + lotId).src = images[imageIndexes[lotId]];
+  }
+
+  function prevImage(lotId) {
+    const images = lotImages[lotId];
+    if (!images || images.length === 0) return;
+    imageIndexes[lotId] = (imageIndexes[lotId] - 1 + images.length) % images.length;
+    document.getElementById('slider-image-' + lotId).src = images[imageIndexes[lotId]];
+  }
+
+  async function toggleFavorite(lotId, button) {
+  try {
+    // Заборона стандартної дії (якщо раптом в button у формі)
+    if (event) event.preventDefault?.();
+
+    // Надсилання запиту на сервер
+    const res = await fetch(`/favorites/toggle/${lotId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+
+    const data = await res.json();
+
+    if (data.error === 'not_logged_in') {
+      alert('Musisz być zalogowany, aby dodać do ulubionych.');
+    } else if (data.success) {
+      // Дочекайся відповіді від сервера — тільки тоді міняй клас
+      button.classList.toggle('active');
+
+      // Показати повідомлення (необов’язково, але красиво)
+      const msg = document.getElementById('fav-message');
+      if (msg) {
+        msg.textContent = data.message || 'Zaktualizowano';
+        msg.style.display = 'block';
+
+        // Автоматично сховати через 2 сек
+        setTimeout(() => {
+          msg.style.display = 'none';
+          msg.textContent = '';
+        }, 2000);
+      }
+    } else {
+      alert('❌ Błąd: nie udało się zapisać.');
+    }
+  } catch (err) {
+    console.error('💥 Błąd serwera:', err);
+    alert('⚠️ Wystąpił błąd serwera.');
+  }
+}
+
+
+function updateCountdowns() {
+  const now = Date.now();
+  const blinkOn = Math.floor(now / 1000) % 2 === 0; // міняється щосекунди
+  const colon = blinkOn ? ':' : ' '; // двокрапка або пробіл
+
+  document.querySelectorAll('.lot-row--timer').forEach(wrapper => {
+    const timerEl = wrapper.querySelector('.lot-timer-text');
+    if (!timerEl) return;
+
+    const endTime = new Date(wrapper.dataset.endtime).getTime();
+    if (!endTime) return;
+
+    const distance = endTime - now;
+    if (distance <= 0) {
+      timerEl.textContent = "Zakończono";
+      return;
+    }
+
+    const d = Math.floor(distance / (1000 * 60 * 60 * 24));
+    const h = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    const m = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+    const s = Math.floor((distance % (1000 * 60)) / 1000);
+
+    let text;
+    if (d > 0) {
+      // Дні і години
+      text = `${d}d${colon}${h}g`;
+    } else if (h > 0) {
+      // Години і хвилини
+      text = `${h}g${colon}${m}m`;
+    } else if (m > 0) {
+      // Хвилини і секунди
+      text = `${m}m${colon}${s}s`;
+    } else {
+      // Лише секунди
+      text = `00${colon}${s}s`;
+    }
+
+    timerEl.textContent = text;
+  });
+}
+
+  setInterval(updateCountdowns, 1000);
+  document.addEventListener("DOMContentLoaded", initScripts);
+</script>
+
+
+<script>
+let currentSort = '';
+let currentSortName = 'Filtry'; // Для кнопки
+let currentCondition = '';
+let currentCategory = 'Wszystkie';
+
+function applySort(value, label) {
+  currentSort = value;
+  currentSortName = label;
+  updateFilter();
+  document.getElementById('mainFilterDropdown').classList.remove('active');
+  document.getElementById('filterBtnText').innerText = label;
+}
+
+function resetFilters() {
+  currentSort = '';
+  currentSortName = 'Filtry';
+  currentCondition = '';
+  currentCategory = 'Wszystkie';
+  history.replaceState(null, '', `/lots`);
+  document.getElementById('filterBtnText').innerText = 'Filtry';
+  updateFilter();
+}
+
+function updateFilter() {
+  const query = new URLSearchParams();
+  if (currentSort) query.set('sort', currentSort);
+  if (currentCondition) query.set('condition', currentCondition);
+  if (currentCategory && currentCategory !== 'Wszystkie') {
+    query.set('category', currentCategory);
+  }
+
+  const queryString = query.toString();
+  history.replaceState(null, '', `?${queryString}`);
+
+  fetch(`/lots/filter?${queryString}`)
+    .then(res => res.text())
+    .then(html => {
+      document.getElementById('lotList').innerHTML = html;
+      initScripts(); // важливо!
+    })
+    .catch(err => console.error('Błąd filtrowania:', err));
+}
+  
+function applySort(value, label, element) {
+  currentSort = value;
+  currentSortName = label;
+
+  // Підсвітити активний пункт меню
+  document.querySelectorAll('.filter-option').forEach(opt => {
+    opt.classList.remove('active');
+  });
+  if (element) {
+    element.classList.add('active');
+  }
+
+  updateFilter();
+  document.getElementById('mainFilterDropdown').classList.remove('active');
+}
+  
+    function applyCondition(value) {
+      currentCondition = value;
+      updateFilter();
+    }
+  
+    function selectCategory(name) {
+      currentCategory = name;
+      updateFilter();
+    }
+  
+    function toggleFilterDropdown() {
+      document.getElementById('mainFilterDropdown').classList.toggle('active');
+    }
+  
+    // Закриваємо фільтр, якщо клік поза ним
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.filter-dropdown-wrapper')) {
+        document.getElementById('mainFilterDropdown')?.classList.remove('active');
+      }
+    });
+  
+    function resetFilters() {
+      currentSort = '';
+      currentCondition = '';
+      currentCategory = 'Wszystkie';
+      history.replaceState(null, '', `/lots`);
+      updateFilter();
+    }
+  </script>
+
+<script>
+  // При кліку по карточці — зберігаємо URL + scrollY
+  document.querySelectorAll('.lot-card').forEach(card => {
+    card.addEventListener('click', function(e) {
+      const tag = e.target.tagName.toLowerCase();
+      if (tag === 'button' || tag === 'input' || tag === 'label' || e.target.closest('form')) {
+        return;
+      }
+      // Зберігаємо URL + scroll
+      const timestamp = Date.now();
+const updatedURL = window.location.href.includes('?')
+  ? window.location.href + '&ts=' + timestamp
+  : window.location.href + '?ts=' + timestamp;
+sessionStorage.setItem('lastListURL', updatedURL);
+      sessionStorage.setItem('lastScrollY', window.scrollY);
+    });
+  });
+
+  // Коли ВСЕ завантажено (картинки включно)
+  window.onload = function() {
+    if (sessionStorage.getItem('restoreScroll') === 'true') {
+      const scrollY = sessionStorage.getItem('lastScrollY');
+      setTimeout(() => {
+        window.scrollTo(0, scrollY);
+      }, 100); // невелика затримка щоб все порахувалось
+      sessionStorage.setItem('restoreScroll', 'false');
+    }
+  };
+</script>
+<script type="text/template" id="lot-images-json">
+  <%- JSON.stringify(lots.reduce((acc, lot) => {
+    acc[lot._id] = lot.images;
+    return acc;
+  }, {})) %>
+</script>
+
+<!-- Кнопка "вгору" -->
+<button id="scrollToTopBtn" title="Do góry">↑</button>
+
+<!-- Стили -->
+
+
+
+<!-- Скрипт -->
+<script>
+  window.onscroll = function() {
+    const btn = document.getElementById("scrollToTopBtn");
+    if (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300) {
+      btn.style.display = "block";
+    } else {
+      btn.style.display = "none";
+    }
+  };
+
+  document.getElementById("scrollToTopBtn").addEventListener("click", function() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+</script>
+
+
+<script>
+window.addEventListener('pageshow', function (event) {
+  // Якщо сторінка повернулась із кешу або gesture-навігації назад
+  if (event.persisted || performance.getEntriesByType("navigation")[0].type === "back_forward") {
+    console.log('🔁 Повернення назад — відновлення скролу');
+
+    const scrollY = sessionStorage.getItem('lastScrollY');
+    if (scrollY) {
+      setTimeout(() => {
+        window.scrollTo(0, parseInt(scrollY));
+      }, 100); // Затримка для правильного рендеру
+    }
+
+    // Повторна ініціалізація динамічних елементів
+    initScripts();
+  }
+});
+</script>
+
+<script>
+  // Зберігає scroll позицію навіть при свайпі (gesture-навігація)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      sessionStorage.setItem('lastScrollY', window.scrollY);
+    }
+  });
+</script>
+
+<% if (totalPages > 1) { %>
+  <div class="pagination-wrapper">
+    <% for (let i = 1; i <= totalPages; i++) { %>
+      <a href="/?page=<%= i %><%= category ? '&category=' + category : '' %>"
+         class="pagination-btn <%= i === currentPage ? 'active' : '' %>">
+         <%= i %>
+      </a>
+    <% } %>
+  </div>
+<% } %>
+
+
+
+
+<style>
+
+
+.pagination-wrapper {
+margin-top: 30px;
+display: flex;
+justify-content: center;
+flex-wrap: wrap;
+gap: 8px;
+}
+
+.pagination-btn {
+padding: 8px 14px;
+background-color: #f0f0f0;
+color: #003366;
+text-decoration: none;
+border-radius: 5px;
+font-weight: 500;
+transition: 0.2s;
+}
+
+.pagination-btn:hover {
+background-color: #ddd;
+}
+
+.pagination-btn.active {
+background-color: #003366;
+color: #fff;
+font-weight: bold;
+}
+
+.lot-image-slider {
+position: relative;
+width: 100%;
+height: auto;
+}
+
+.lot-image-slider img {
+width: 100%;
+border-radius: 10px;
+object-fit: cover;
+display: block;
+}
+
+.slider-btn {
+position: absolute;
+top: 50%;
+transform: translateY(-50%);
+background-color: rgba(255, 255, 255, 0.086);
+color: #000000;
+border: none;
+font-size: 40px;
+width: 48px;
+height: 48px;
+border-radius: 60%;
+cursor: pointer;
+z-index: 2;
+display: flex;
+align-items: center;
+justify-content: center;
+transition: background 0.2s ease;
+}
+
+.slider-btn:hover {
+background-color: rgba(0, 0, 0, 0.074);
+}
+
+.slider-btn.prev {
+left: -3px;
+}
+
+.slider-btn.next {
+right: -3px;
+}
+</style>
+
+<script>
+  async function refreshEndTimes() {
+    const cards = Array.from(document.querySelectorAll('.lot-card'));
+    if (!cards.length) return;
+
+    const ids = cards.map(c => c.dataset.lotId).filter(Boolean);
+    const qs  = encodeURIComponent(ids.join(','));
+
+    // якщо роутер змонтований як app.use('/lots', router) → шлях нижче вірний
+    const url = `/lots/brief?ids=${qs}&ts=${Date.now()}`;
+
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+
+      const map = Object.create(null);
+      data.forEach(x => { map[x.id] = x; });
+
+      ids.forEach(id => {
+        const info = map[id];
+        if (!info) return;
+
+        // оновити дата-атрибут таймера
+        const wrap = document.getElementById(`lot-${id}`);
+        if (wrap && info.endTime) {
+          wrap.dataset.endtime = info.endTime; // вже ISO
+        }
+
+        // оновити ціну (якщо є)
+        const priceEl = document.getElementById(`price-${id}`);
+        if (priceEl != null && typeof info.currentPrice === 'number') {
+          priceEl.textContent = `${info.currentPrice} zł`;
+        }
+      });
+
+      // один примусовий перерахунок після апдейту
+      if (typeof updateCountdowns === 'function') updateCountdowns();
+    } catch (e) {
+      console.error('refreshEndTimes failed', e);
+    }
+  }
+
+  // ГАРАНТОВАНО викликаємо при поверненні зі сторінки лота (BFCache / back)
+  window.addEventListener('pageshow', () => {
+    refreshEndTimes();
+  });
+
+  // Коли вкладка знову стає видимою
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      refreshEndTimes();
+    }
+  });
+
+  // Після AJAX-фільтрації (у тебе є updateFilter → доповнимо її)
+  (function wrapUpdateFilter(){
+    const orig = window.updateFilter;
+    if (typeof orig === 'function' && !orig.__wrapBrief) {
+      window.updateFilter = function() {
+        const r = orig.apply(this, arguments);
+        setTimeout(refreshEndTimes, 60);
+        return r;
+      };
+      window.updateFilter.__wrapBrief = true;
+    }
+  })();
+
+  // Після первинної ініціалізації:
+  document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(refreshEndTimes, 80);
+  });
+
+  // Легкий періодичний поллінг (опційно — корисно під час активних торгів)
+  if (!window.__briefPoller) {
+    window.__briefPoller = setInterval(refreshEndTimes, 15000);
+  }
+</script>
+<%- include('./partials/footer') %>
+
+
+

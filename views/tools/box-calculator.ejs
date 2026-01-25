@@ -1,0 +1,362 @@
+<%- include('../partials/header') %>
+
+<head>
+  <meta charset="UTF-8">
+  <title>Kalkulator pudełek | BidLis</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <style>
+    /* Глобально: щоб ширини рахувались адекватно і нічого не «наїжджало» */
+    *, *::before, *::after { box-sizing: border-box; }
+  
+    @media (min-width: 769px) {
+      body {
+        margin: 5px;
+        padding-top: 58px;
+        background-size: 370px;
+        font-family: 'Arial', sans-serif;
+        color: #ffffff;
+        overflow-x: hidden;
+      }
+    }
+  
+    .wrap{
+      max-width:960px;
+      margin:0 auto;
+      background:#fff;
+      border:1px solid #e5e7eb;
+      border-radius:12px;
+      padding:16px;
+    }
+  
+    h1{ font-size:20px; margin:0 0 12px }
+  
+    .row{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+    .row > *{ min-width:0 } /* дозволяє дітям стискатись без переповнення */
+  
+    label{ font-weight:600 }
+  
+    input[type="number"], input[type="text"]{
+      width:100%;
+      min-width:0;            /* критично для флекса/гріда */
+      padding:10px;
+      border:1px solid #d1d5db;
+      border-radius:8px;
+      font-size:16px;         /* щоб iOS не зумів */
+    }
+  
+    .btn{
+      padding:10px 14px;
+      border:0;
+      border-radius:10px;
+      background:#F57600;
+      color:#fff;
+      font-weight:700;
+      cursor:pointer;
+      white-space:nowrap;     /* щоб текст кнопок не ламав рядок */
+      flex:0 0 auto;          /* не стискати кнопки */
+    }
+    .btn.secondary{ background:#0b5 }
+    .btn.ghost{ background:#eee; color:#333 }
+  
+    .grid{ display:grid; gap:10px; width:100% }
+    .grid.cols-3{ grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+    .grid.cols-4{ grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); } /* трохи ширше щоб не тиснулось */
+  
+    .card{
+      border:1px solid #e5e7eb;
+      border-radius:10px;
+      padding:12px;
+      background:#fafafa;
+    }
+  
+    .muted{ font-size:12px; color:#666 }
+  
+    /* Ряд пакунка: три поля + кнопка, без накладання */
+    .pkg-row{
+      display:grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) auto; /* інпути стискаються коректно */
+      gap:8px;
+      align-items:end; /* кнопка вирівняна по низу полів */
+    }
+    .pkg-row input{ min-width:0; } /* додатковий захист від переповнення */
+  
+    .pkg-list{ display:flex; flex-direction:column; gap:8px; margin:10px 0 }
+  
+    .result{ margin-top:16px }
+  
+    code{ background:#f3f4f6; padding:2px 6px; border-radius:6px }
+  
+    table{ width:100%; border-collapse:collapse }
+    th,td{ border:1px solid #e5e7eb; padding:6px 8px; font-size:14px }
+    th{ background:#f8fbff; text-align:left }
+  
+    /* ── Текст за замовчуванням та заголовки ─────────────────────────────────── */
+    body{ color:#0f172a; }                /* основний колір тексту */
+    h1{ color:#111827; }                  /* заголовок сторінки видиміший */
+  
+    /* ── Лейбли секцій і полів ──────────────────────────────────────────────── */
+    label,
+    .card > label{
+      display:block;
+      color:#0f172a;
+      font-weight:700;
+      margin:6px 0 8px;                   /* відступ під заголовком-лейблом */
+    }
+  
+    /* Підзаголовки/дрібний текст */
+    .muted{ color:#6b7280; }
+  
+    /* Плейсхолдери інпутів читаються краще */
+    input::placeholder{ color:#9ca3af; }
+  
+    /* Щоб нічого не наїжджало (доповнення до попередніх правок) */
+    .row > *{ min-width:0; }
+    .grid{ width:100%; }
+  
+    /* Стійка сітка для «Dostępne pudełka»: Nazwa + L/W/H */
+    .box-grid{
+      display:grid;
+      gap:10px;
+      grid-template-columns: 1.2fr repeat(3, minmax(90px, 1fr));
+      /* 1.2fr — "Nazwa" трохи ширше, числа — мінімум 90px */
+    }
+    .box-grid .field-name{ align-self:start; } /* назва рівно з верхом */
+    .box-grid .field-l,
+    .box-grid .field-w,
+    .box-grid .field-h{ align-self:end; }      /* числа вирівняні низом */
+  
+    /* Responsive твіки для box-grid */
+    @media (max-width: 900px){
+      .box-grid{
+        grid-template-columns: 1fr 1fr 1fr;  /* три колонки */
+      }
+      .box-grid .field-name{
+        grid-column: 1 / -1;                 /* назва на всю ширину зверху */
+      }
+    }
+    @media (max-width: 720px){
+      .grid.cols-4{ grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+    }
+   /* ----- FIXES FOR MOBILE (≤600px)  ----- */
+@media (max-width: 600px){
+
+/* робимо 2 колонки замість 4 */
+.grid.cols-4{
+  grid-template-columns: repeat(2, minmax(0,1fr));
+}
+
+/* в блоці "Dodaj paczki" кнопки переходять під текст */
+.card .row{
+  flex-wrap: wrap;
+}
+.card .row > .row{       /* внутрішній блок з кнопками */
+  width:100%;
+  margin-top:8px;        /* невеликий відступ зверху */
+  justify-content:flex-end;
+}
+}
+@media (max-width: 768px){
+  body{
+    padding-top: 130px !important;   /* <-- збільшити до ~80px, щоб текст не ховався */
+  }
+}
+</style>
+  
+</head>
+<body>
+  <div class="wrap">
+    <h1>Kalkulator pudełek</h1>
+
+    <!-- Paczki -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <label>Dodaj paczki (cm)</label>
+          <div class="muted">Kliknij <b>Dodaj paczkę</b> стільки разів, скільки коробок треба запакувати (кожна — L×W×H).</div>
+        </div>
+        <div class="row">
+          <button class="btn" id="addPkgBtn">Dodaj paczkę</button>
+          <button class="btn ghost" id="clearPkgsBtn">Wyczyść</button>
+        </div>
+      </div>
+      <div id="pkgList" class="pkg-list"></div>
+    </div>
+
+    <!-- Pudełka dostępne -->
+    <div class="card" style="margin-top:12px">
+      <label>Dostępne pudełka (wewnętrzne wymiary, cm)</label>
+      <div class="grid cols-4" id="boxesGrid">
+        <% (boxes || []).forEach(function(b, i){ %>
+          <div class="card">
+            <div class="muted">ID: <code><%= b.id %></code></div>
+            <div class="grid cols-3">
+              <div>
+                <div class="muted">Nazwa</div>
+                <input type="text" value="<%= b.name %>" data-box="name" data-i="<%= i %>">
+              </div>
+              <div>
+                <div class="muted">L</div>
+                <input type="number" step="0.1" min="0" value="<%= b.L %>" data-box="L" data-i="<%= i %>">
+              </div>
+              <div>
+                <div class="muted">W</div>
+                <input type="number" step="0.1" min="0" value="<%= b.W %>" data-box="W" data-i="<%= i %>">
+              </div>
+              <div>
+                <div class="muted">H</div>
+                <input type="number" step="0.1" min="0" value="<%= b.H %>" data-box="H" data-i="<%= i %>">
+              </div>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+      <div class="muted">Możesz zmienić wymiary/назви — калькулятор використає поточні значення.</div>
+    </div>
+
+    <!-- Akcje -->
+    <div class="row" style="margin-top:12px;justify-content:flex-end">
+      <button class="btn secondary" id="computeBtn">Wyznacz pudełka</button>
+    </div>
+
+    <!-- Wynik -->
+    <div class="result" id="result"></div>
+  </div>
+
+<script>
+(() => {
+  const pkgList = document.getElementById('pkgList');
+  const addPkgBtn = document.getElementById('addPkgBtn');
+  const clearPkgsBtn = document.getElementById('clearPkgsBtn');
+  const computeBtn = document.getElementById('computeBtn');
+  const resultEl = document.getElementById('result');
+
+  let pkgCounter = 0;
+
+  function addPackageRow(preset){
+    const id = ++pkgCounter;
+    const row = document.createElement('div');
+    row.className = 'pkg-row';
+    row.dataset.id = id;
+    row.innerHTML = `
+      <input type="number" step="0.1" min="0" placeholder="L (długość)">
+      <input type="number" step="0.1" min="0" placeholder="W (szerokość)">
+      <input type="number" step="0.1" min="0" placeholder="H (wysokość)">
+      <button type="button" class="btn ghost" data-remove="${id}">Usuń</button>
+    `;
+    if (preset && preset.L) row.children[0].value = preset.L;
+    if (preset && preset.W) row.children[1].value = preset.W;
+    if (preset && preset.H) row.children[2].value = preset.H;
+    pkgList.appendChild(row);
+  }
+
+  addPkgBtn.addEventListener('click', () => addPackageRow());
+  clearPkgsBtn.addEventListener('click', () => { pkgList.innerHTML = ''; });
+
+  pkgList.addEventListener('click', (e) => {
+    const id = e.target.dataset.remove;
+    if (!id) return;
+    const row = pkgList.querySelector('.pkg-row[data-id="'+id+'"]');
+    if (row) row.remove();
+  });
+
+  function readBoxes(){
+    const grid = document.getElementById('boxesGrid');
+    const inputs = grid.querySelectorAll('input[data-box]');
+    const rows = {};
+    inputs.forEach(inp => {
+      const i = inp.dataset.i;
+      rows[i] = rows[i] || { id: null, name: null, L: null, W: null, H: null };
+      const key = inp.dataset.box;
+      if (key === 'name') rows[i].name = inp.value.trim() || 'BOX';
+      else rows[i][key] = Number(String(inp.value).replace(',', '.'));
+    });
+    // додамо id як name без пробілів
+    return Object.values(rows).map((r, idx) => ({
+      id: (r.name || 'BOX').replace(/\s+/g, '_') + '_' + (idx+1),
+      name: r.name || ('BOX ' + (idx+1)),
+      L: r.L, W: r.W, H: r.H
+    })).filter(b => b.L>0 && b.W>0 && b.H>0);
+  }
+
+  function readPackages(){
+    return Array.from(pkgList.querySelectorAll('.pkg-row')).map((row, i) => {
+      const L = Number(String(row.children[0].value).replace(',', '.'));
+      const W = Number(String(row.children[1].value).replace(',', '.'));
+      const H = Number(String(row.children[2].value).replace(',', '.'));
+      return { _idx: i, L, W, H };
+    }).filter(p => p.L>0 && p.W>0 && p.H>0);
+  }
+
+  function renderResult(data){
+    if (!data.ok) {
+      resultEl.innerHTML = `<div class="card" style="border-color:#f5c2c7;background:#fff5f7;color:#842029">${data.error || 'Błąd'}</div>`;
+      return;
+    }
+    const { summary, plan, unpacked } = data;
+
+    let html = '';
+    html += `<div class="card"><b>Podsumowanie</b><div class="muted">Łącznie pudełek: <b>${summary.totalBoxes}</b>, niezapakowane: <b>${summary.unpackedCount}</b></div>`;
+    if (summary.boxesUsed && summary.boxesUsed.length){
+      html += `<table style="margin-top:8px"><thead><tr><th>Typ</th><th>Ilość</th></tr></thead><tbody>`;
+      summary.boxesUsed.forEach(x => {
+        html += `<tr><td>${x.name} (<code>${x.id}</code>)</td><td>${x.count}</td></tr>`;
+      });
+      html += `</tbody></table>`;
+    }
+    html += `</div>`;
+
+    if (plan && plan.length){
+      html += `<div class="grid cols-3" style="margin-top:12px">`;
+      plan.forEach((bx, i) => {
+        html += `<div class="card">
+          <div><b>Pudełko #${i+1}:</b> ${bx.box.name} <span class="muted">(<code>${bx.box.id}</code>)</span></div>
+          <div class="muted">Wymiary: ${bx.box.L}×${bx.box.W}×${bx.box.H} cm</div>
+          <div class="muted">Wypełnienie (objętość): ${bx.fill}%</div>
+          <div style="margin-top:8px"><b>Paczki:</b></div>
+          <ul style="margin:6px 0 0 18px;padding:0">
+            ${bx.items.map(it => `<li>#${it.idx+1}: ${it.L}×${it.W}×${it.H} cm</li>`).join('')}
+          </ul>
+        </div>`;
+      });
+      html += `</div>`;
+    }
+
+    if (unpacked && unpacked.length){
+      html += `<div class="card" style="margin-top:12px;border-color:#ffd7a4;background:#fffaf2">
+        <b>Nie zapakowane (${unpacked.length})</b>
+        <ul style="margin:6px 0 0 18px;padding:0">
+          ${unpacked.map(u => `<li>#${u.idx+1}: ${u.L}×${u.W}×${u.H} cm</li>`).join('')}
+        </ul>
+      </div>`;
+    }
+
+    resultEl.innerHTML = html;
+  }
+
+  computeBtn.addEventListener('click', async () => {
+    const items = readPackages();
+    const boxes = readBoxes();
+
+    resultEl.innerHTML = '';
+    const res = await fetch('/tools/box-calculator/compute', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items, boxes })
+    });
+    const data = await res.json().catch(() => ({ ok:false, error: 'Nieprawidłowa odpowiedź serwera' }));
+    renderResult(data);
+  });
+
+  // Додай одну пусту строку за замовчуванням
+  addPackageRow();
+})();
+</script>
+</body>
+
+<%- include('../partials/footer') %>

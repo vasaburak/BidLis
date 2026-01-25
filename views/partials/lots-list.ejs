@@ -1,0 +1,10 @@
+<% if (lots.length === 0) { %>
+    <p style="text-align: center;">Brak licytacji w tej kategorii.</p>
+  <% } else { %>
+    <div class="category-lots">
+      <% lots.forEach(lot => { %>
+        <%- include('lot-card', { lot, user }) %>
+      <% }) %>
+    </div>
+  <% } %>
+  

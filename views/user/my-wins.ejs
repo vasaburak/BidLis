@@ -1,0 +1,591 @@
+
+<%- include('../partials/header') %>
+
+
+<% const activeFilter = (typeof filter !== 'undefined' && filter) ? filter : 'all'; %>
+
+<div class="my-wins-wrapper">
+  <div class="wins-inner">
+
+  <h2>Moje wygrane aukcje</h2>
+
+  <% if (lots.length === 0) { %>
+    <p class="no-wins">Nie wygrałeś jeszcze żadnej aukcji.</p>
+  <% } else { %>
+    
+    <form action="/group-delivery" method="GET" style="margin: 20px 0; text-align: center;">
+      <button type="submit" class="group-delivery-btn" style="padding: 12px 24px; font-size: 16px; background-color: #F57600; border: none; color: white; border-radius: 6px; cursor: pointer;">
+        📦 Wybierz wspólny sposób dostawy dla wygranych aukcji
+      </button>
+    </form>
+    <div class="filter-bar">
+      <a href="/my-wins?filter=all"
+         class="filter-btn <%= (activeFilter === 'all' ? 'filter-btn--primary' : 'filter-btn--outline') %>">
+        Wszystkie wygrane
+      </a>
+    
+      <a href="/my-wins?filter=arranged"
+         class="filter-btn <%= (activeFilter === 'arranged' ? 'filter-btn--primary' : 'filter-btn--outline') %>">
+        Oformowane loty
+      </a>
+    </div>
+
+
+
+
+    <div class="wins-grid">
+    
+      <% lots.forEach(lot => { %>
+        <div class="win-card"
+        data-group="<%= typeof lot.groupKey !== 'undefined' ? lot.groupKey : '' %>"
+        data-deadline="<%= lot.deadline ? new Date(lot.deadline).getTime() : '' %>">
+          <a href="/lots/<%= lot._id %>">
+            <img src="<%= lot.images[0] || '/img/placeholder.png' %>" alt="zdjęcie licytacji">
+          </a>
+          <h3><%= lot.title %></h3>
+          <p class="price">Wygrana cena: <%= lot.currentPrice %> zł</p>
+          <div style="font-size:11px; color:#555; margin:6px 0;">
+          </div>
+          
+    
+          <% if (lot.orderStatus === 'ready_for_pickup') { %>
+            <% if (lot.deliveryMethod === 'pickup') { %>
+              <div class="pickup-info">
+                <p class="pickup-title">Zamówienie gotowe do odbioru!</p>
+                <p class="pickup-address">
+                  Adres: <strong>ul. Przykładowa 123, 01-234 Warszawa</strong><br>
+                  Godziny odbioru: <strong>pon. – pt. 10:00 – 18:00</strong>
+                </p>
+              </div>
+            <% } else if (lot.deliveryMethod === 'courier') { %>
+              <div class="shipping-info">
+                <p class="shipping-title">Zamówienie zostało wysłane kurierem.</p>
+                <% if (lot.deliveryDetails && lot.deliveryDetails.trackingNumber) { %>
+                  <p class="shipping-tracking">
+                    Śledź przesyłkę:
+                    <a href="https://parcelsapp.com/pl/tracking/<%= lot.deliveryDetails.trackingNumber %>" target="_blank">
+                      <%= lot.deliveryDetails.trackingNumber %>
+                    </a>
+                  </p>
+                <% } else { %>
+                  <p class="shipping-tracking">Numer przesyłki zostanie wkrótce dodany. Oczekuj wiadomości email lub SMS.</p>
+                <% } %>
+              </div>
+            <% } %>
+
+          <% } else if (lot.orderStatus === 'awaiting_tracking') { %>
+            <p style="color: orange;">Oczekiwanie na numer przesyłki</p>
+
+          <% } else if (lot.orderStatus === 'shipped' && lot.deliveryDetails && lot.deliveryDetails.trackingNumber) { %>
+            <p style="color: green;">
+              Wysłane – <strong>Tracking:</strong>
+              <a href="https://parcelsapp.com/pl/tracking/<%= lot.deliveryDetails.trackingNumber %>" target="_blank" style="color: #003366;">
+                <%= lot.deliveryDetails.trackingNumber %>
+              </a>
+            </p>
+            <% } else if (lot.paymentStatus === 'paid' && lot.orderStatus !== 'payment_required' && !lot.shippingSelected) { %>
+              <form action="/shipping/<%= lot._id %>" method="GET">
+                <button class="button choose-delivery-btn">Wybierz dostawę</button>
+              </form>
+              <% } else if (lot.paymentStatus === 'unpaid' && lot.orderStatus !== 'payment_required') { %>
+                <form action="/shipping/<%= lot._id %>" method="GET">
+                  <button class="button choose-delivery-btn">Wybierz dostawę</button>
+                </form>
+              
+                <% if (lot.hasUnpaidTimer) { %> <!-- ← ключ: покладаємось на сервер -->
+                  <p class="payment-warning">
+                    ⚠️ Opłatę i dostawę należy zrealizować w ciągu
+                    <span id="timer-<%= lot._id %>" class="timer-span">⏳ładowanie...</span>.
+                    <button class="rules-btn" onclick="showRules()">Inaczej</button>
+                  </p>
+                <% } %>
+
+            
+            <% } else if (lot.orderStatus === 'payment_required') { %>
+              <p style="color: red;">⚠️ Wymagana ponowna płatność</p>
+              <form action="/pay/<%= lot._id %>" method="POST" style="margin-top: 10px;">
+                <button type="submit" class="pay-again-btn">Opłać ponownie</button>
+              </form>
+              <% if (lot.hasUnpaidTimer) { %>
+                <p class="payment-warning" style="margin-top:8px;">
+                  ⏳ Na dokończenie płatności pozostało:
+                  <span id="timer-<%= lot._id %>" class="timer-span">⏳ładowanie...</span>.
+                 <button class="rules-btn" onclick="showRules()">Zasady</button>
+                </p>
+              <% } %>
+
+            <% } else if (lot.paymentStatus === 'pending') { %>
+              <p class="pending">Oczekuje na potwierdzenie płatnośći</p>
+            
+            <% } else if (lot.shippingSelected) { %>
+              <% if (lot.deliveryMethod === 'courier') { %>
+                <div class="confirmed-payment-box">
+                  <p class="confirmed-title">Opłata została potwierdzona.</p>
+                  <p class="confirmed-subtext">Oczekuj na wiadomość — Twoje zamówienie zostanie wkrótce wysłane kurierem.</p>
+                </div>
+              <% } else if (lot.deliveryMethod === 'pickup') { %>
+                <div class="confirmed-payment-box">
+                  <p class="confirmed-title">Opłata została potwierdzona.</p>
+                  <p class="confirmed-subtext">Oczekuj na wiadomość — Twoje zamówienie zostanie przygotowane do odbioru osobistego.</p>
+                </div>
+              <% } else { %>
+                <div class="confirmed-payment-box">
+                  <p class="confirmed-title">Opłata została potwierdzona.</p>
+                  <p class="confirmed-subtext">Oczekuj na dalsze informacje dotyczące odbioru lub wysyłki.</p>
+                </div>
+              <% } %>
+
+          <% } else { %>
+            <p><%= lot.orderStatus || 'Brak statusu' %></p>
+          <% } %>
+        </div>
+      <% }) %>
+    </div>
+  <% } %>
+</div>
+</div>
+
+  <!-- Кнопка "вгору" -->
+<button id="scrollToTopBtn" title="Do góry">↑</button>
+
+<!-- Скрипт -->
+ 
+<script type="application/json" id="unpaidTimersData">
+  <%- JSON.stringify(
+    lots
+      .filter(lot => lot.hasUnpaidTimer)   // ← замість повторення умов
+      .map(lot => ({
+        deadline: lot.deadline.toISOString(),
+        elementId: `timer-${lot._id}`
+      }))
+  ) %>
+</script>
+
+<script>
+  window.onscroll = function() {
+    const btn = document.getElementById("scrollToTopBtn");
+    if (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300) {
+      btn.style.display = "block";
+    } else {
+      btn.style.display = "none";
+    }
+  };
+
+  document.getElementById("scrollToTopBtn").addEventListener("click", function() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+</script>
+
+
+<script>
+  function showRules() {
+    document.getElementById('rulesPopup').style.display = 'flex';
+  }
+
+  function closeRules() {
+    document.getElementById('rulesPopup').style.display = 'none';
+  }
+
+  window.onclick = function(event) {
+    const modal = document.getElementById('rulesPopup');
+    if (event.target === modal) {
+      modal.style.display = 'none';
+    }
+  }
+</script>
+
+<script>
+  const unpaidTimersRaw = document.getElementById("unpaidTimersData").textContent;
+  const unpaidTimers = JSON.parse(unpaidTimersRaw);
+
+  function startTimer(deadline, elementId) {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+
+    function update() {
+      const now = new Date().getTime();
+      const timeLeft = new Date(deadline).getTime() - now;
+
+      if (timeLeft <= 0) {
+        el.innerText = "⏰ Czas minął!";
+        el.closest('.win-card')?.remove();
+        clearInterval(timer);
+        return;
+      }
+
+      const days = Math.floor(timeLeft / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((timeLeft / (1000 * 60 * 60)) % 24);
+      const minutes = Math.floor((timeLeft / (1000 * 60)) % 60);
+      const seconds = Math.floor((timeLeft / 1000) % 60);
+
+      el.innerText = `${days}d ${hours}h ${minutes}m ${seconds}s`;
+    }
+
+    update();
+    const timer = setInterval(update, 1000);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    unpaidTimers.forEach(t => startTimer(t.deadline, t.elementId));
+  });
+</script>
+
+<script type="application/json" id="winsDebug">
+  <%- JSON.stringify(
+    lots.map((l, idx) => ({
+      i: idx,
+      id: String(l._id),
+      group: typeof l.groupKey !== 'undefined' ? l.groupKey : null,
+      hasUnpaidTimer: !!l.hasUnpaidTimer,
+      isArranged: !!l.isArranged,
+      deadlineTs: l.deadline ? new Date(l.deadline).getTime() : null,
+      timeLeftMs: (typeof l.timeLeftMs === 'number' ? l.timeLeftMs : null),
+      paymentStatus: l.paymentStatus || null,
+      orderStatus: l.orderStatus || null
+    }))
+  ) %>
+</script>
+<script>
+  (function(){
+    try {
+      const rows = JSON.parse(document.getElementById('winsDebug').textContent);
+      console.groupCollapsed('[my-wins] client order check');
+      console.table(rows);
+      // Додатково підсвітимо ті, що потрапили "після" групи 2 (оформлені)
+      const lastIndexOfArranged = rows.map(r => r.group).lastIndexOf(2);
+      if (lastIndexOfArranged !== -1) {
+        const afterArranged = rows.slice(lastIndexOfArranged + 1).filter(r => r.group !== 2);
+        if (afterArranged.length) {
+          console.warn('Lots AFTER arranged group:', afterArranged);
+        }
+      }
+      console.groupEnd();
+    } catch(e) {}
+  })();
+</script>
+
+<script>
+  (function(){
+    const cards = [...document.querySelectorAll('.wins-grid .win-card')];
+    const groups = cards.map(c => Number(c.dataset.group));
+    // має бути 0..0, 1..1, 2..2 без повернень назад
+    let ok = true;
+    for (let i = 1; i < groups.length; i++) if (groups[i] < groups[i-1]) ok = false;
+    console.log('[order-check] DOM order OK?', ok, groups);
+  
+    // покажемо «заблукалих» після групи 2
+    const last2 = groups.lastIndexOf(2);
+    if (last2 !== -1) {
+      const after2 = cards.slice(last2 + 1).filter(c => Number(c.dataset.group) !== 2);
+      if (after2.length) console.warn('Found cards after arranged group:', after2);
+    }
+  })();
+  </script>
+  
+
+<div id="rulesPopup" class="rules-popup">
+  <div class="rules-popup-content">
+    <span class="close-popup" onclick="closeRules()">&times;</span>
+    <h4>Zasady aukcji</h4>
+    <p>
+      Według zasad aukcji zaakceptowałeś obowiązek opłaty wygranej w ciągu 5 dni.
+      W przypadku braku płatności zostanie naliczona kara (zadłużenie),
+      a przedmiot zostanie ponownie wystawiony.
+      Kwota kary zostanie automatycznie doliczona do twojej następnej transakcji.
+    </p>
+  </div>
+</div>
+
+
+
+
+
+<style>
+  .wins-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+/* Панель фільтрів */
+.filter-bar{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  margin:14px 0 10px;
+  flex-wrap:wrap;            /* на вузьких — перенесення в 2 рядки */
+}
+
+/* Кнопка фільтра (ізольована від глобальних .button) */
+.filter-btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:8px 14px;
+  border-radius:8px;
+  text-decoration:none;
+  white-space:nowrap;
+  border:1px solid transparent;
+  box-sizing:border-box;
+}
+
+/* Стан активна/неактивна */
+.filter-btn--primary{
+  background:#003366;
+  color:#fff;
+  border-color:#F57600;
+}
+.filter-btn--outline{
+  background:#fff;
+  color:#333;
+  border-color:#ccc;
+}
+
+/* Невеликий відступ від сітки, щоб кнопки не "наїжджали" */
+.wins-grid{ margin-top: 8px; }
+
+
+  .timer-span {
+  color: #003366;
+  font-weight: bold;
+}
+  .rules-btn {
+  background: none;
+  border: none;
+  color: #e74c3c;
+  font-weight: bold;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+  font-size: inherit;
+}
+.rules-btn:hover {
+  color: #c0392b;
+}
+  .payment-warning {
+  color: #e74c3c;
+  font-weight: bold;
+  font-size: 13px;
+  margin-top: 5px;
+}
+
+.rules-link {
+  cursor: pointer;
+  text-decoration: underline;
+  color: #e74c3c;
+}
+
+  .no-wins {
+    color: #003366;
+  }
+  .shipping-info {
+  background-color: #f9f9ff;
+  border: 1px solid #003366;
+  padding: 12px;
+  border-radius: 8px;
+  margin-top: 10px;
+  text-align: left;
+}
+
+.shipping-title {
+  color: #003366;
+  font-weight: bold;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.shipping-tracking {
+  color: #333;
+  font-size: 14px;
+  line-height: 1.5;
+}
+  .pickup-info {
+  background-color: #eafbea;
+  border: 1px solid #27ae60;
+  padding: 12px;
+  border-radius: 8px;
+  margin-top: 10px;
+  text-align: left;
+}
+
+.pickup-title {
+  color: #27ae60;
+  font-weight: bold;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.pickup-address {
+  color: #333;
+  font-size: 14px;
+  line-height: 1.5;
+}
+  .confirmed-payment-box {
+  background-color: #f0f8ff;
+  border: 1px solid #27ae60;
+  padding: 12px;
+  border-radius: 8px;
+  margin-top: 10px;
+}
+
+.confirmed-title {
+  color: #27ae60;
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+
+.confirmed-subtext {
+  color: #333;
+  font-size: 14px;
+}
+
+.my-wins-wrapper {
+  max-width: 100%;
+  width: 100%;
+  padding: 20px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
+  text-align: center;
+  margin: 30px auto;
+  box-sizing: border-box;
+}
+
+  .my-wins-wrapper h2 {
+    font-size: 26px;
+    margin-bottom: 30px;
+    color: #003366;
+  }
+  
+  .wins-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 20px;
+    padding: 10px;
+  }
+  
+  .win-card {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    overflow: hidden;
+    padding: 15px;
+    text-align: center;
+  }
+  
+  .win-card img {
+    width: 100%;
+    height: 180px;
+    object-fit: cover;
+    border-radius: 8px;
+  }
+  
+  .win-card h3 {
+    font-size: 17px;
+    margin: 10px 0;
+    color: #003366;
+  }
+  
+  .win-card p {
+    font-size: 14px;
+    margin: 4px 0;
+  }
+  
+  .price {
+    font-weight: bold;
+    color: #27ae60;
+  }
+  
+  .pay-again-btn {
+    margin-top: 10px;
+    display: inline-block;
+    background-color: #e74c3c;
+    color: white;
+    padding: 8px 14px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: bold;
+    transition: background 0.3s;
+  }
+  
+  .pay-again-btn:hover {
+    background-color: #c0392b;
+  }
+  
+  .choose-delivery-btn {
+    margin-top: 8px;
+    background-color: #F57600;
+    color: white;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  
+  .pending {
+    color: orange;
+    font-weight: bold;
+  }
+  .rules-popup {
+  display: none;
+  position: fixed;
+  z-index: 1000;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0,0,0,0.4);
+  justify-content: center;
+  align-items: center;
+}
+
+.rules-popup-content {
+  background: #fff;
+  padding: 20px;
+  border-radius: 8px;
+  width: 90%;
+  max-width: 500px;
+  box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+  position: relative;
+}
+
+.close-popup {
+  position: absolute;
+  top: 10px;
+  right: 15px;
+  color: #888;
+  font-size: 26px;
+  cursor: pointer;
+}
+
+.close-popup:hover {
+  color: #333;
+}
+
+.rules-popup-content h4 {
+  margin-top: 0;
+  color: #003366;
+}
+
+.rules-popup-content p {
+  font-size: 15px;
+  color: #333;
+  line-height: 1.6;
+}
+
+
+
+  @media (min-width: 769px) {
+body {
+  margin: 5px;
+  padding-top: 58px;
+  background-size: 370px;
+  font-family: 'Arial', sans-serif;
+  color: #ffffff;
+  overflow-x: hidden;
+}
+  }
+  </style>
+
+<%- include('../partials/footer') %>

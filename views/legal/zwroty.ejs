@@ -1,0 +1,83 @@
+<%- include('../partials/header') %>
+<main class="legal-page container">
+  <h1>Zwroty i reklamacje – BidLis.pl</h1>
+  <p class="legal-meta">Ostatnia aktualizacja: <%= updatedAt %></p>
+
+  <h2>1. Model sprzedaży</h2>
+  <p>Sprzedawcą wszystkich ofert na BidLis.pl jest <b>BidLis sp. z o.o.</b>. Nie prowadzimy marketplace’u z wystawcami zewnętrznymi.</p>
+  
+  <h2>2. Odstąpienie od umowy (konsument)</h2>
+  <ol>
+    <li>Dla sprzedaży na odległość konsument ma prawo odstąpić od umowy w ciągu 14 dni od otrzymania rzeczy, z ustawowymi wyjątkami (m.in. rzeczy nieprefabrykowane, szybko psujące się, zapieczętowane po otwarciu, nagrania/oprogramowanie po rozpakowaniu, świadczenia spersonalizowane).</li>
+    <li>W razie odstąpienia zwracamy płatność niezwłocznie, nie później niż 14 dni od otrzymania oświadczenia, z zastrzeżeniem prawa wstrzymania zwrotu do momentu otrzymania rzeczy lub dowodu jej odesłania. Zwrot co do zasady tą samą metodą.</li>
+  </ol>
+  
+  <h2>3. Zasady wg stanu towaru</h2>
+  <ul>
+    <li><b>NOWY / JAK NOWY / POWYSTAWOWY / OPAKOWANIE USZKODZONE:</b>
+      prawo odstąpienia przysługuje jak wyżej; <b>ujawnione cechy</b> (np. ślady rozpakowania, rysy, uszkodzone pudełko) są elementem opisu i <b>nie stanowią niezgodności</b> – chyba że faktyczny stan odbiega od opisanego.</li>
+    <li><b>UŻYWANY:</b> możliwe ślady użycia; prawo odstąpienia przysługuje; roszczenia z tytułu niezgodności dotyczą wyłącznie <b>nieujawnionych</b> wad lub rozbieżności względem opisu.</li>
+    <li><b>USZKODZONY / NIESPRAWNY / NA CZĘŚCI:</b> sprzedaż w stanie istniejącym; <b>ujawnione wady i brak kompletności</b> nie stanowią niezgodności; reklamacje mogą dotyczyć wyłącznie wad <b>nieujawnionych</b> lub innych rozbieżności z opisem.</li>
+  </ul>
+  
+  <h2>4. Reklamacje (niezgodność towaru z umową)</h2>
+  <p>Zgłoszenia przyjmujemy e-mailowo: <a href="mailto:<%= settings.supportEmail || 'kontakt@bidlis.pl' %>"><%= settings.supportEmail || 'kontakt@bidlis.pl' %></a>.
+  Dołącz opis, zdjęcia i numer zamówienia. W zakresie dozwolonym prawem dla towarów używanych/odnowionych okres odpowiedzialności może zostać skrócony do 12 miesięcy, jeżeli wskazano to w opisie oferty.</p>
+  
+  <h2>5. Brak zapłaty za wygraną aukcję</h2>
+  <p>Brak płatności w 5 dni od zakończenia aukcji może skutkować naliczeniem opłaty umownej 30% wartości wygrywającej oferty (szczegóły w Regulaminie). Dług może być potrącany z salda.</p>
+
+  <h2>6. Spory i ODR</h2>
+  <p>Konsument może skorzystać z platformy ODR: <a href="https://ec.europa.eu/consumers/odr">ec.europa.eu/consumers/odr</a>. Ewentualne spory ze Sprzedającym trzecim rozstrzyga się bezpośrednio z nim, chyba że przepisy stanowią inaczej.</p>
+
+  <h2>7. Kontakt</h2>
+  <p><a href="mailto:<%= settings.supportEmail || 'kontakt@bidlis.pl' %>"><%= settings.supportEmail || 'kontakt@bidlis.pl' %></a></p>
+</main>
+
+<style>.legal-page{max-width:920px;margin:30px auto;padding:0 16px}.legal-meta{color:#666;font-size:13px;margin:-6px 0 16px}</style>
+<style>
+    /* Ізоляція стилів лише в межах .legal-page */
+    .legal-page{
+      max-width: 980px;
+      margin: 24px auto;
+      padding: 0 16px 48px;
+      background: #ffffff;              /* світлий фон */
+      position: relative;
+      z-index: 1;
+      color: #111827 !important;        /* темний текст за замовчуванням */
+    }
+    /* Примусово темний текст усім нащадкам (перебиваємо глобальні !important) */
+    .legal-page, .legal-page *{
+      color: #111827 !important;
+    }
+    .legal-page h1, .legal-page h2, .legal-page h3{
+      color: #003366 !important;        /* заголовки у корпоративному кольорі */
+    }
+    .legal-page .legal-meta{
+      color: #6b7280 !important;        /* сіра мета-інфо */
+      font-size: 13px;
+      margin: 4px 0 18px;
+      display: block;
+    }
+    .legal-page a{
+      color: #0a58ca !important;
+      text-decoration: underline;
+    }
+    .legal-page a:hover{ text-decoration: none; }
+  
+    .legal-page ul, .legal-page ol{
+      padding-left: 20px;
+      margin: 8px 0 14px;
+    }
+    .legal-page li{ margin: 4px 0; }
+  
+    /* Інфоблоки, якщо використовуєш у тексті */
+    .legal-callout{
+      background:#f9fafb;
+      border:1px solid #e5e7eb;
+      border-radius:8px;
+      padding:12px 14px;
+      margin:12px 0;
+    }
+  </style>
+<%- include('../partials/footer') %>

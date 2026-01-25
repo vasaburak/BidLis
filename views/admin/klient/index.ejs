@@ -1,0 +1,558 @@
+<%- include('../../partials/header') %>
+
+<style>
+
+/* ===== КНОПКИ ФІЛЬТРІВ (2142) — чиста версія ===== */
+
+/* Базове розміщення на десктопі: праворуч, 3 колонки гріда */
+#admin-users .filters-actions2142{
+  grid-column: -4 / -1;          /* останні 3 колонки 12-col гріда */
+  justify-self: end;
+  min-width: max-content;         /* не стискати блок кнопок */
+}
+
+/* Контейнер з кнопками */
+#admin-users .filters-buttons2142{
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;              /* в один ряд */
+  white-space: nowrap;            /* текст не переносимо */
+  max-width: 100%;
+}
+
+/* Вигляд самих кнопок (спільний) */
+#admin-users .btn-primary2142,
+#admin-users .btn-reset2142{
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+/* Primary: «Фільтрувати» */
+#admin-users .btn-primary2142{
+  background: var(--accent);
+  color: #fff;                    /* контрастний білий текст */
+  border-color: var(--accent);
+}
+#admin-users .btn-primary2142:hover{ filter: brightness(1.05); }
+
+/* Secondary: «Скинути» */
+#admin-users .btn-reset2142{
+  background: var(--card);
+  color: var(--text);
+  border-color: var(--bd);
+}
+#admin-users .btn-reset2142:hover{ background: #f9fafb; }
+
+/* ------ Адаптивність ------ */
+
+/* На 6-col сітці (≈планшет): 2 колонки справа */
+@media (max-width:1024px){
+  #admin-users .filters-actions2142{ grid-column: -3 / -1; }
+}
+
+/* Телефон (<=640px): по центру, 100% ширина блоку, перенос за потреби */
+@media (max-width:640px){
+  #admin-users .filters-actions2142{
+    grid-column: 1 / -1;          /* на весь ряд */
+    justify-self: center;         /* центр всього блоку */
+    width: 100%;
+    min-width: 0;                 /* дозволити стискання */
+  }
+  #admin-users .filters-buttons2142{
+    justify-content: center;      /* КНОПКИ ПО ЦЕНТРУ */
+    flex-wrap: wrap;              /* можна у 2 рядки */
+    white-space: normal;          /* дозволити перенос тексту */
+    width: 100%;
+  }
+  /* Розумні розміри самих кнопок на телефоні */
+  #admin-users .btn-primary2142,
+  #admin-users .btn-reset2142{
+    flex: 1 1 160px;              /* до 2-х у ряд, якщо влазять */
+    min-width: 140px;             /* не надто вузькі */
+    max-width: 100%;
+  }
+}
+
+
+  /* Всі стилі і змінні тільки в межах #admin-users */
+  #admin-users{
+  /* ЛОКАЛЬНІ ЗМІННІ З ФОЛБЕКАМИ */
+  --bg:#f6f7fb; --card:#ffffff; --text:#111827; --muted:#6b7280; --bd:#e5e7eb; --head:#f3f4f6; --accent:#003366; --badge:#eef2ff;
+  --safe-pad:24px;                 /* безпечний відступ від правого краю */
+  color:var(--text);
+  overflow-x:hidden;               /* нічого не вилазить за екран */
+}
+
+#admin-users.admin-users-wrap{
+  width:100%;
+  max-width:100%;
+  margin:0 auto;
+  padding:30px var(--safe-pad) 0 var(--safe-pad); /* фіксуємо правий/лівий відступ */
+  box-sizing:border-box;
+}
+
+  /* Сірий фон лише під таблицею (опц.) */
+  #admin-users .table-area{ background:var(--bg); border-radius:12px; padding:8px; }
+
+  /* ===== ФІЛЬТРИ ===== */
+  #admin-users .filters-grid{
+    display:grid; grid-template-columns:repeat(12,minmax(0,1fr));
+    gap:8px; margin-bottom:12px; align-items:end;
+  }
+  #admin-users .muted{ color:var(--muted); font-size:12px; margin-bottom:4px; display:block; }
+
+  #admin-users .filters-grid input[type="text"],
+  #admin-users .filters-grid select{
+    width:100%; height:34px; padding:6px 10px;
+    border:1px solid var(--bd); border-radius:8px;
+    background:var(--card); color:var(--text);
+  }
+  #admin-users .filters-grid input::placeholder{ color:#9ca3af; }
+
+
+  /* Фільтри: щільна сітка, елементи не залипають і не перетинаються */
+#admin-users .filters-grid{
+  display:grid;
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  gap:8px; margin-bottom:12px; align-items:end;
+  grid-auto-flow:row dense;     /* ущільнення, щоб нічого не наїжджало */
+  max-width:100%;
+}
+#admin-users .filters-grid > *{ min-width:0 }               /* дає інпутам стискатися */
+#admin-users .filters-grid input[type="text"],
+#admin-users .filters-grid select{ box-sizing:border-box }  /* коректні розміри */
+
+#admin-users .filters-grid .span-6{ grid-column:span 6 }    /* новий клас для пошуку */
+
+
+  /* ===== ТУЛБАР ===== */
+  #admin-users .toolbar{ display:flex; gap:8px; align-items:center; margin:6px 0 14px; flex-wrap:wrap; color:var(--text); }
+  #admin-users .badge{ display:inline-block; padding:2px 6px; border-radius:10px; background:var(--badge); font-size:12px; color:var(--text); }
+
+  /* ===== ТАБЛИЦЯ ===== */
+  #admin-users .table-card{ background:var(--card); border:1px solid var(--bd); border-radius:10px; box-shadow:0 1px 2px rgba(0,0,0,.03); overflow:hidden; }
+  #admin-users .table-scroll{ overflow-x:auto; }
+  #admin-users .table-scroll::-webkit-scrollbar{ height:8px }
+  #admin-users .table-scroll::-webkit-scrollbar-thumb{ background:#d1d5db; border-radius:10px }
+
+  #admin-users table.users{
+    min-width:980px; width:100%;
+    border-collapse:separate; border-spacing:0; table-layout:fixed;
+    font-size:13px; line-height:1.35; color:var(--text);
+  }
+  #admin-users thead th{
+    position:sticky; top:0; z-index:1; background:var(--head);
+    text-align:left; border-bottom:1px solid var(--bd); padding:8px 6px; white-space:nowrap; color:var(--text);
+  }
+  #admin-users tbody td{
+    padding:6px; border-bottom:1px solid var(--bd); vertical-align:middle; color:var(--text);
+    background:var(--card);
+  }
+  #admin-users thead th:first-child, #admin-users tbody td:first-child{ border-left:1px solid var(--bd) }
+  #admin-users thead th:last-child,  #admin-users tbody td:last-child { border-right:1px solid var(--bd) }
+
+  /* Стан рядків */
+  #admin-users tr.row-banned{ background:#fee2e2; }
+  #admin-users tr.row-blocked{ background:#fff7ed; }
+
+  /* — Вузькі колонки (компактно) — */
+  #admin-users th.col-name,   #admin-users td.col-name   { width:70px }
+  #admin-users th.col-email,  #admin-users td.col-email  { width:100px }
+  #admin-users th.col-phone,  #admin-users td.col-phone  { width:60px }
+  #admin-users th.col-date,   #admin-users td.col-date   { width:70px }
+  #admin-users th.col-role,   #admin-users td.col-role   { width:110px }
+  #admin-users th.col-sm,     #admin-users td.col-sm     { width:80px; text-align:right }
+  #admin-users th.col-inv,    #admin-users td.col-inv    { width:118px; font-size:11px }
+  #admin-users th.col-status, #admin-users td.col-status { width:56px; text-align:center }
+  #admin-users th.col-actions,#admin-users td.col-actions{ width:240px }
+
+  /* Внутрішня горизонтальна прокрутка клітинок */
+  #admin-users .cell{
+    max-width:100%; display:block; overflow:hidden; white-space:nowrap;
+    -webkit-overflow-scrolling:touch; scrollbar-gutter:stable both-edges; user-select:text;
+  }
+  #admin-users .cell:hover, #admin-users .cell:focus{ overflow-x:auto }
+  #admin-users .cell::-webkit-scrollbar{ height:6px }
+  #admin-users .cell::-webkit-scrollbar-thumb{ background:#d1d5db; border-radius:8px }
+
+  /* Ролі/дії/пагінація */
+  #admin-users .role-inline{ display:flex; gap:6px; align-items:center }
+  #admin-users .role-inline select{ height:28px }
+  #admin-users .role-inline button{ height:28px; padding:0 8px }
+  #admin-users .actions{ display:flex; flex-wrap:wrap; gap:6px }
+  #admin-users .actions button{
+    height:28px; padding:0 10px; font-size:12px;
+    border:1px solid var(--bd); border-radius:8px; background:var(--card); color:var(--text);
+  }
+  #admin-users .pagination{ display:flex; gap:6px; align-items:center; justify-content:flex-end; padding:10px }
+  #admin-users .pagination a, #admin-users .pagination span{
+    padding:6px 10px; border:1px solid var(--bd); border-radius:6px;
+    text-decoration:none; color:var(--text); background:var(--card)
+  }
+  #admin-users .pagination .current{ background:var(--accent); color:#fff; border-color:var(--accent) }
+
+  /* Адаптивність */
+  @media (max-width:1024px){
+    #admin-users .filters-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+    #admin-users .filters-grid .span-4{grid-column:span 6}
+    #admin-users .filters-grid .span-2{grid-column:span 3}
+    #admin-users .filters-grid .span-1{grid-column:span 3}
+  }
+  @media (max-width:640px){
+    #admin-users .filters-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #admin-users .filters-grid .span-4{grid-column:span 2}
+    #admin-users .filters-grid .span-2{grid-column:span 2}
+    #admin-users .filters-grid .span-1{grid-column:span 1}
+  }
+
+  #admin-users th.col-balance, #admin-users td.col-balance{
+  width:90px; text-align:right;
+}
+
+</style>
+
+
+<div id="admin-users" class="admin-users-wrap">
+    <h1>Контроль користувачів</h1>
+
+  <!-- ФІЛЬТРИ -->
+  <form method="get" class="filters-grid">
+    <div class="span-6">
+      <label class="muted">Пошук</label>
+      <input type="text" name="q" value="<%= query.q||'' %>" placeholder="Ім'я / email / телефон">
+    </div>
+
+    <div class="span-2">
+      <label class="muted">Період реєстрації</label>
+      <select name="period">
+        <option value="">Всі періоди</option>
+        <option value="today" <%= query.period==='today'?'selected':'' %>>Сьогодні</option>
+        <option value="week"  <%= query.period==='week'?'selected':'' %>>Цього тижня</option>
+        <option value="month" <%= query.period==='month'?'selected':'' %>>Цього місяця</option>
+      </select>
+    </div>
+
+    <div class="span-2">
+      <label class="muted">Борги</label>
+      <select name="debt">
+        <option value="">Будь-які</option>
+        <option value="unpaid" <%= query.debt==='unpaid'?'selected':'' %>>Є несплачені</option>
+        <option value="paid"   <%= query.debt==='paid'?'selected':'' %>>Були оплачені</option>
+      </select>
+    </div>
+
+    <div class="span-2">
+      <label class="muted">Виграні неоплачені</label>
+      <select name="winningUnpaid">
+        <option value="">Будь-як</option>
+        <option value="true" <%= query.winningUnpaid==='true'?'selected':'' %>>Мають</option>
+      </select>
+    </div>
+
+    <div class="span-2">
+      <label class="muted">Активність</label>
+      <select name="active">
+        <option value="">Будь-яка</option>
+        <option value="true" <%= query.active==='true'?'selected':'' %>>Активні (7д або WL, без боргу)</option>
+      </select>
+    </div>
+
+    <div class="span-2">
+      <label class="muted">Ставки</label>
+      <select name="canBid">
+        <option value="">Будь-які</option>
+        <option value="allowed" <%= query.canBid==='allowed'?'selected':'' %>>Дозволено</option>
+        <option value="blocked" <%= query.canBid==='blocked'?'selected':'' %>>Заблоковано</option>
+      </select>
+    </div>
+
+    <div class="span-2">
+      <label class="muted">Роль</label>
+      <select name="role">
+        <option value="">Усі</option>
+        <% (roles||[]).forEach(function(r){ %>
+          <option value="<%= r %>" <%= (query.role===r?'selected':'') %>><%= r %></option>
+        <% }) %>
+      </select>
+    </div>
+
+
+    <div class="span-2">
+      <label class="muted">Сортування</label>
+      <select name="sort">
+        <% (sortOptions||[]).forEach(function(o){ %>
+          <option value="<%= o.v %>" <%= (query.sort||'createdAt:desc')===o.v?'selected':'' %>><%= o.t %></option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="span-1">
+      <label class="muted">Видалені</label>
+      <input type="checkbox" name="includeDeleted" value="true" <%= query.includeDeleted==='true'?'checked':'' %>>
+    </div>
+
+    <div class="span-1">
+      <label class="muted">Тільки WL</label>
+      <input type="checkbox" name="whitelistOnly" value="true" <%= query.whitelistOnly==='true'?'checked':'' %>>
+    </div>
+
+    <div class="span-1">
+      <label class="muted">На стр.</label>
+      <select name="perPage">
+        <% [25,50,100,200].forEach(function(n){ %>
+          <option value="<%= n %>" <%= String(query.perPage||'50')===String(n)?'selected':'' %>><%= n %></option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="filters-actions2142">
+      <label class="muted">&nbsp;</label>
+      <div class="filters-buttons2142">
+        <button class="btn-primary2142" type="submit">Фільтрувати</button>
+        <a class="btn-reset2142" href="/admin/klient">Скинути</a>
+      </div>
+    </div>
+
+  </form>
+
+  <div class="toolbar">
+    <span>Знайдено: <b><%= counters.filtered %></b> (у вибірці: <%= counters.total %>)</span>
+    <span class="badge">стор. <%= counters.page %> / <%= counters.pages %></span>
+  </div>
+
+  <div class="table-card">
+    <div class="table-scroll">
+      <table class="users">
+        <thead>
+          <tr>
+            <th class="col-name">Ім’я</th>
+            <th class="col-email">Email</th>
+            <th class="col-phone">Телефон</th>
+            <th class="col-date">Реєстрація</th>
+            <th class="col-role">Роль</th>
+            <th class="col-balance">Баланс</th>
+            <th class="col-sm">Борг</th>
+            <th class="col-sm">Опл.борг</th>
+            <th class="col-sm">Сер.днів</th>
+            <th class="col-sm">Вигр.неопл.</th>
+            <th class="col-sm">Ставки 7д</th>
+            <th class="col-inv">Інвойси</th>
+            <th class="col-status">Статус</th>
+            <th class="col-actions">Дії</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% users.forEach(function(u){ %>
+            <tr id="u-<%= u._id %>" class="<%= u.isBanned ? 'row-banned' : (u.biddingBlocked ? 'row-blocked' : '') %>">
+              <td class="col-name"><div class="cell" tabindex="0" data-hscroll title="<%= u.name || '' %>"><a href="/admin/klient/<%= u._id %>"><%= u.name || '—' %></a></div></td>
+              <td class="col-email"><div class="cell" tabindex="0" data-hscroll title="<%= u.email %>"><%= u.email %></div></td>
+              <td class="col-phone"><div class="cell" tabindex="0" data-hscroll title="<%= u.phone %>"><%= u.phone %></div></td>
+              <td class="col-date"><div class="cell" tabindex="0" data-hscroll>
+                <%= (u.createdAt || u._createdAtFallback)
+                    ? new Date(u.createdAt || u._createdAtFallback).toLocaleString('uk-UA')
+                    : '—' %>
+              </div></td>
+
+              <td class="col-role">
+                <div class="cell" tabindex="0" data-hscroll>
+                  <form class="role-inline" method="post" action="/admin/klient/<%= u._id %>/set-role">
+                    <select name="role">
+                      <% (roles||[]).forEach(function(r){ %>
+                        <option value="<%= r %>"
+                          <%= (
+                                (u._roleComputed)
+                                  ? (u._roleComputed === r)
+                                  : (((u.role && ['admin','manager','worker','user'].includes(u.role)) ? u.role : (u.isAdmin ? 'admin' : 'user')) === r)
+                              ) ? 'selected' : '' %>>
+                          <%= r %>
+                        </option>
+                      <% }) %>
+                    </select>
+                    <button type="submit" title="Застосувати">OK</button>
+                  </form>
+                </div>
+              </td>
+
+              <td class="col-balance">
+                <div class="cell" tabindex="0" data-hscroll title="Баланс">
+                  <%= Number(u.balance || 0).toFixed(2) %>
+                </div>
+              </td>
+
+              <td class="col-sm"><div class="cell" tabindex="0" data-hscroll><%= (u._metrics.unpaidSum ?? 0).toFixed ? u._metrics.unpaidSum.toFixed(2) : (u._metrics.unpaidSum||0) %> (x<%= u._metrics.unpaidCount %>)</div></td>
+              <td class="col-sm"><div class="cell" tabindex="0" data-hscroll>x<%= u._metrics.paidDebtsCount %></div></td>
+              <td class="col-sm"><div class="cell" tabindex="0" data-hscroll><%= u._metrics.avgDaysToPay ? u._metrics.avgDaysToPay.toFixed(1) : '—' %></div></td>
+              <td class="col-sm"><div class="cell" tabindex="0" data-hscroll><%= u._metrics.wonUnpaidCount %></div></td>
+              <td class="col-sm"><div class="cell" tabindex="0" data-hscroll><%= u._metrics.bids7d %> <% if (u.whiteListedActive) { %><span class="badge">WL</span><% } %></div></td>
+
+              <td class="col-inv">
+                <div class="cell" tabindex="0" data-hscroll title="Всього / 60д / Неопл.">
+                  <span class="kpi">T<b><%= u._metrics.invoicesTotal %></b></span>
+                  <span class="kpi">60D<b><%= u._metrics.paidInvoices60D %></b></span>
+                  <span class="kpi <%= u._metrics.invoicesUnpaid>0?'bad':'' %>">U<b><%= u._metrics.invoicesUnpaid %></b></span>
+                </div>
+              </td>
+
+              <td class="col-status">
+                <div class="cell">
+                  <% if (u.isDeleted) { %>🗑️<% } %>
+                  <% if (u.isBanned)  { %>⛔<% } %>
+                  <% if (u.biddingBlocked) { %>🚫<% } %>
+                  <% if (u._metrics.isActive) { %>✅<% } %>
+                </div>
+              </td>
+
+              <td class="actions col-actions">
+                <div class="cell" tabindex="0" data-hscroll>
+                  <form method="post" action="/admin/klient/<%= u._id %>/toggle-bidding">
+                    <input type="hidden" name="block" value="<%= u.biddingBlocked ? 'false' : 'true' %>">
+                    <button><%= u.biddingBlocked ? 'Розблок. ставки' : 'Блок. ставки' %></button>
+                  </form>
+                  <form method="post" action="/admin/klient/<%= u._id %>/toggle-ban">
+                    <input type="hidden" name="ban" value="<%= u.isBanned ? 'false' : 'true' %>">
+                    <button><%= u.isBanned ? 'Розбан' : 'Бан' %></button>
+                  </form>
+                  <form method="post" action="/admin/klient/<%= u._id %>/toggle-whitelist">
+                    <input type="hidden" name="active" value="<%= u.whiteListedActive ? 'false' : 'true' %>">
+                    <button><%= u.whiteListedActive ? 'WL−' : 'WL+' %></button>
+                  </form>
+                  <form method="post" action="/admin/klient/<%= u._id %>/clear-debts" onsubmit="return confirm('Очистити всі борги цього користувача?')">
+                    <button>Очистити борги</button>
+                  </form>
+                  <form method="post"
+      action="/admin/klient/<%= u._id %>/settle-from-balance"
+      onsubmit="return confirm('Списати всі доступні борги з балансу цього користувача?')">
+  <button
+    title="Оплатити активні борги користувача з його балансу"
+    <%= (Number(u._metrics.unpaidSum || 0) <= 0 || Number(u.balance || 0) <= 0)
+          ? 'disabled style="opacity:.6;cursor:not-allowed"'
+          : '' %>>
+    Списати борг з балансу
+  </button>
+</form>
+
+                  <% if (!u.isDeleted) { %>
+                    <form method="post" action="/admin/klient/<%= u._id %>/soft-delete" onsubmit="return confirm('М’яко видалити акаунт? Це анонімізує email/phone.')">
+                      <button>Видалити</button>
+                    </form>
+                  <% } %>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pagination">
+      <% for (let p = 1; p <= counters.pages; p++) { %>
+        <% if (p === counters.page) { %>
+          <span class="current"><%= p %></span>
+        <% } else { %>
+          <a href="/admin/klient?<%= new URLSearchParams({...query, page: p}).toString() %>"><%= p %></a>
+        <% } %>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<!-- Drag-scroll і прокрутка коліщатком по вертикалі → горизонтально -->
+<script>
+(function(){
+  const cells = document.querySelectorAll('.cell[data-hscroll]');
+  cells.forEach(el=>{
+    let isDown=false,startX,scrollLeft;
+    el.addEventListener('mousedown',e=>{isDown=true;startX=e.pageX;scrollLeft=el.scrollLeft;el.classList.add('grab')});
+    window.addEventListener('mouseup',()=>{isDown=false;el.classList.remove('grab')});
+    el.addEventListener('mouseleave',()=>{isDown=false;el.classList.remove('grab')});
+    el.addEventListener('mousemove',e=>{
+      if(!isDown) return;
+      e.preventDefault();
+      const walk=(e.pageX-startX);
+      el.scrollLeft=scrollLeft - walk;
+    });
+    // Вертикальне колесо -> горизонтальна прокрутка (зручно без тачпада)
+    el.addEventListener('wheel',e=>{
+      if(Math.abs(e.deltaX)<Math.abs(e.deltaY)){
+        el.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    }, {passive:false});
+  });
+})();
+</script>
+
+<script>
+  (function(){
+    const KEY_SCROLL = 'adminUsers:scrollY';
+    const KEY_ANCHOR = 'adminUsers:anchorId';
+  
+    // Фіксуємо позицію перед сабмітом форм у ролях та діях
+    function hookForms(){
+      const forms = document.querySelectorAll('#admin-users .actions form, #admin-users .col-role form');
+      forms.forEach(f=>{
+        // capture:true — щоб спрацювало до переходу
+        f.addEventListener('submit', function(){
+          const row = f.closest('tr');
+          // зберігаємо саму позицію та якір рядка
+          sessionStorage.setItem(KEY_SCROLL, String(window.scrollY || window.pageYOffset || 0));
+          if (row && row.id) sessionStorage.setItem(KEY_ANCHOR, row.id);
+        }, {capture:true});
+      });
+    }
+  
+    // Відновлення позиції після перезавантаження
+    function restoreScroll(){
+      const savedY = sessionStorage.getItem(KEY_SCROLL);
+      const anchorId = sessionStorage.getItem(KEY_ANCHOR);
+  
+      if (!savedY && !anchorId) return;
+  
+      // Вручну керуємо скролом (без стрибків браузера)
+      if ('scrollRestoration' in history) {
+        history.scrollRestoration = 'manual';
+      }
+  
+      const doScroll = ()=>{
+        let targetY = savedY ? parseInt(savedY,10) : 0;
+  
+        // якщо є якір рядка — скролимо точно до нього (краще ніж просто Y)
+        if (anchorId) {
+          const el = document.getElementById(anchorId);
+          if (el) {
+            const rect = el.getBoundingClientRect();
+            // невеликий відступ зверху (якщо є стіккі-хедер)
+            targetY = Math.max(0, (window.scrollY || 0) + rect.top - 80);
+          }
+        }
+  
+        window.scrollTo(0, targetY);
+        // Повторимо кілька разів — коли домалюються шрифти/зображення/таблиця
+        setTimeout(()=>window.scrollTo(0, targetY), 50);
+        setTimeout(()=>window.scrollTo(0, targetY), 150);
+        setTimeout(()=>window.scrollTo(0, targetY), 350);
+  
+        // очищаємо ключі, щоб не прилипали на інші навігації
+        sessionStorage.removeItem(KEY_SCROLL);
+        sessionStorage.removeItem(KEY_ANCHOR);
+      };
+  
+      // Після повного завантаження
+      if (document.readyState === 'complete') doScroll();
+      else window.addEventListener('load', doScroll, {once:true});
+    }
+  
+    hookForms();
+    restoreScroll();
+  })();
+  </script>
+<%- include('../../partials/footer') %>

@@ -1,0 +1,266 @@
+<%- include('../partials/header') %>
+
+<%
+// Unifikacja źródła: priorytet — przekazane lots; jeśli pusto — invoice.lots; jeśli pojedynczy — invoice.lot
+var viewLots = (Array.isArray(lots) && lots.length)
+  ? lots
+  : (Array.isArray(invoice.lots) && invoice.lots.length
+      ? invoice.lots
+      : (invoice.lot ? [invoice.lot] : []));
+%>
+
+<div class="invoice-page">
+  <style>
+    .invoice-page, .invoice-page * { box-sizing: border-box; }
+    .invoice-page { background:#f6f7f9; padding:16px 0; color:#111; }
+    .invoice-page .box{max-width:1120px;margin:0 auto;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:18px 18px 24px;box-shadow:0 8px 26px rgba(0,0,0,.07)}
+    .invoice-page h1{font-size:22px;margin:0 0 12px;color:#0f172a}
+    .invoice-page .row{display:flex;gap:12px;flex-wrap:wrap}
+    .invoice-page .col{flex:1;min-width:280px}
+    .invoice-page .tag{display:inline-block;background:#eef;border:1px solid #ccd;border-radius:8px;padding:4px 8px;margin:4px 6px 0 0;font-size:12px}
+    .invoice-page .meta{background:#f3f4f6;border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin:12px 0}
+    .invoice-page .btn{padding:10px 14px;border:0;border-radius:10px;background:#F57600;color:#fff;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+    .invoice-page .btn.alt{background:#6b7280}
+    .invoice-page .btn.ghost{background:#eef3fb;color:#003366}
+    .invoice-page table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+    .invoice-page th, .invoice-page td{border-bottom:1px solid #eee;padding:8px 10px;text-align:left;vertical-align:middle}
+    .invoice-page .scroll-x{overflow:auto}
+    .invoice-page .grid{display:grid;grid-template-columns:repeat(auto-fill, minmax(140px,1fr));gap:10px}
+    .invoice-page .img{border:1px solid #e5e7eb;border-radius:10px;overflow:hidden}
+    .invoice-page .img img{width:100%;height:120px;object-fit:cover;display:block}
+    .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0}
+    .kpi .card{border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#fafafa}
+    .muted{color:#6b7280}
+    details pre{white-space:pre-wrap;background:#0b1220;color:#e5e7eb;padding:12px;border-radius:10px;overflow:auto}
+    .sum td:last-child{font-weight:700}
+    .hl{background:#fff7ed}
+  </style>
+
+  <div class="box">
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+      <a class="btn alt" href="/admin/klienti" onclick="if(document.referrer){history.back();return false;}">← Wróć</a>
+      <div class="row" style="gap:8px">
+        <a class="btn ghost no-print" onclick="window.print()">🖨️ Drukuj</a>
+        <a class="btn download-pdf-btn no-print"
+           href="/invoices/<%= invoice._id %>/download?context=admin">
+           📄 PDF
+        </a>
+      </div>
+    </div>
+
+
+
+    <h1>Faktura <%= invoice.invoiceId || invoice._id %></h1>
+
+    <%
+      var _lots = Array.isArray(lots) ? lots : [];
+      var totalFromLots = _lots.reduce(function(sum, l){
+        var price = Number(l.currentPrice || l.price || l.amount || 0);
+        return sum + (isNaN(price) ? 0 : price);
+      }, 0);
+      var totals = invoice.totals || {};
+      var bidTotal = (totals.bidTotal != null) ? Number(totals.bidTotal) : (totalFromLots || null);
+      var auctionFee = (totals.auctionFee != null) ? Number(totals.auctionFee) : null;
+      var lotFee = (totals.lotFee != null) ? Number(totals.lotFee) : null;
+      var deliveryFee = (totals.deliveryFee != null) ? Number(totals.deliveryFee) : null;
+      var paymentFee = (totals.paymentFee != null) ? Number(totals.paymentFee) : null;
+      var discount = (totals.discount != null) ? Number(totals.discount) : null;
+      var debt = (totals.debt != null) ? Number(totals.debt) : 0;
+      var totalAmount = (totals.totalAmount != null) ? Number(totals.totalAmount)
+                        : (bidTotal || 0) + (auctionFee||0) + (lotFee||0) + (deliveryFee||0) + (paymentFee||0) + (debt||0) - (Math.abs(discount||0));
+      var auctionPct = (bidTotal && auctionFee!=null && bidTotal>0) ? (auctionFee / bidTotal * 100) : null;
+    %>
+
+    <!-- KPIs -->
+    <div class="kpi">
+      <div class="card">
+        <div class="muted">Status</div>
+        <div><strong><%= invoice.status || 'paid' %></strong></div>
+      </div>
+      <div class="card">
+        <div class="muted">Kwota faktury</div>
+        <div><strong><%= Number(totalAmount).toFixed(2) %> zł</strong></div>
+      </div>
+      <div class="card">
+        <div class="muted">Data utworzenia</div>
+        <div><%= invoice.createdAt ? new Date(invoice.createdAt).toLocaleString('pl-PL') : '—' %></div>
+      </div>
+      <div class="card">
+        <div class="muted">Data płatności</div>
+        <div><%= invoice.paymentDate ? new Date(invoice.paymentDate).toLocaleString('pl-PL') : '—' %></div>
+      </div>
+    </div>
+
+    <!-- META -->
+    <div class="meta">
+      <div class="row">
+        <div class="col">
+          <div class="tag">Invoice ID: <%= invoice._id %></div>
+          <% if (invoice.invoiceId) { %><div class="tag">Numer: <%= invoice.invoiceId %></div><% } %>
+          <% if (invoice.updatedAt) { %><div class="tag">Zaktualizowano: <%= new Date(invoice.updatedAt).toLocaleString('pl-PL') %></div><% } %>
+        </div>
+        <div class="col">
+          <% if (invoice.user) { %>
+            <div class="tag">Klient: <%= invoice.user.name || invoice.user.email %></div>
+            <div class="tag">Email: <%= invoice.user.email %></div>
+            <div class="tag">Telefon: <%= invoice.user.phone || '—' %></div>
+          <% } %>
+          <div class="tag">Suma: <%= Number(totalAmount).toFixed(2) %> zł</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PŁATNOŚĆ + DOSTAWA -->
+    <div class="row">
+      <div class="col">
+        <h3>Płatność</h3>
+        <table>
+          <tbody>
+            <tr><td>Metoda</td><td><%= (invoice.paymentDetails?.type || '').toUpperCase() || '—' %></td></tr>
+            <% if (invoice.paymentDetails?.maskedInfo) { %><tr><td>Karta</td><td><%= invoice.paymentDetails.maskedInfo %></td></tr><% } %>
+            <% if (invoice.paymentDetails?.transactionId) { %><tr><td>ID transakcji</td><td><%= invoice.paymentDetails.transactionId %></td></tr><% } %>
+            <tr><td>Status</td><td><strong>Opłacona</strong></td></tr>
+            <tr><td>Data płatności</td><td><%= invoice.paymentDate ? new Date(invoice.paymentDate).toLocaleString('pl-PL') : '—' %></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="col">
+        <h3>Dostawa</h3>
+        <% const dd = invoice.deliveryDetails; %>
+        <table>
+          <tbody>
+            <tr><td>Usługa</td><td><%= dd ? (dd.service || '—') : 'Nie wybrano' %></td></tr>
+            <tr><td>Adres</td><td><%= dd?.address || '—' %></td></tr>
+            <tr><td>Numer przesyłki</td><td><%= dd?.trackingNumber || '—' %></td></tr>
+            <tr><td>Koszt</td><td><%= dd && typeof dd.price === 'number' ? dd.price.toFixed(2) : (deliveryFee!=null ? deliveryFee.toFixed(2) : '—') %> zł</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ROZLICZENIE OPŁAT -->
+    <h3>Rozliczenie opłat</h3>
+    <table class="sum">
+      <tbody>
+        <tr><td>Suma wygranych licytacji</td><td><%= bidTotal!=null ? bidTotal.toFixed(2) : '—' %> zł</td></tr>
+        <tr><td>Prowizja aukcyjna<% if (auctionPct!=null) { %> (<%= auctionPct.toFixed(2) %>%)<% } %></td><td><%= auctionFee!=null ? auctionFee.toFixed(2) : '—' %> zł</td></tr>
+        <tr><td>Opłata serwisowa</td><td><%= lotFee!=null ? lotFee.toFixed(2) : '—' %> zł</td></tr>
+        <% if (paymentFee!=null) { %><tr><td>Opłata operatora płatności</td><td><%= paymentFee.toFixed(2) %> zł</td></tr><% } %>
+        <tr><td>Dostawa</td><td><%= deliveryFee!=null ? deliveryFee.toFixed(2) : '—' %> zł</td></tr>
+        <% if (debt > 0) { %>
+          <tr class="hl">
+            <td>Spłacone zaległości
+              <% if (invoice.paidDebts && invoice.paidDebts.length) { %>
+                <div class="muted">
+                  <% invoice.paidDebts.forEach(function(d){ %>
+                    <div><%= new Date(d.date).toLocaleDateString('pl-PL') %> — <%= d.lotTitle || '—' %></div>
+                  <% }) %>
+                </div>
+              <% } %>
+            </td>
+            <td><%= debt.toFixed(2) %> zł</td>
+          </tr>
+        <% } %>
+        <% if (discount && discount !== 0) { %>
+          <tr><td>Rabat / korekta</td><td>-<%= Math.abs(discount).toFixed(2) %> zł</td></tr>
+        <% } %>
+        <tr><td><strong>Razem do zapłaty</strong></td><td><strong><%= Number(totalAmount).toFixed(2) %> zł</strong></td></tr>
+      </tbody>
+    </table>
+
+    <!-- LOTY (unifikacja, bez konfliktów, style zachowane) -->
+<%
+  // Jedno źródło lotów: lots -> invoice.lots -> invoice.lot
+  const _viewLots = (Array.isArray(lots) && lots.length)
+    ? lots
+    : (Array.isArray(invoice.lots) && invoice.lots.length
+        ? invoice.lots
+        : (invoice.lot ? [invoice.lot] : []));
+
+  function _getPrice(l) {
+    const n = Number((l && (l.currentPrice != null ? l.currentPrice
+                   : (l.price != null ? l.price : l.amount))));
+    return Number.isFinite(n) ? n : null;
+  }
+%>
+
+<% if (Array.isArray(_viewLots) && _viewLots.length) { %>
+  <div class="meta">
+    <div class="row">
+      <% _viewLots.forEach(function(l){ %>
+        <% const _p = _getPrice(l); %>
+        <div class="col">
+          <div class="tag">Lot ID: <%= (l && (l._id || l.lotId)) ? String(l._id || l.lotId) : '—' %></div>
+          <% if (l && l.lotNumber) { %><div class="tag">Nr lotu: <%= l.lotNumber %></div><% } %>
+          <div class="tag">Sekcja: <%= (l && l.group) ? l.group : '—' %></div>
+          <% if (_p !== null) { %><div class="tag">Cena: <%= _p.toFixed(2) %> zł</div><% } %>
+          <% if (l && l.endTime) { %><div class="tag">Zakończenie: <%= new Date(l.endTime).toLocaleString('pl-PL') %></div><% } %>
+        </div>
+      <% }) %>
+    </div>
+  </div>
+
+  <%
+    // Zdjęcia z dowolnego formatu images (tablica/tekst)
+    const _images = [];
+    _viewLots.forEach(function(l){
+      if (!l) return;
+      const arr = Array.isArray(l.images) ? l.images : (l.images ? [l.images] : []);
+      arr.forEach(function(src){ if (src) _images.push(src); });
+    });
+  %>
+  <% if (_images.length) { %>
+    <h3>Zdjęcia pozycji</h3>
+    <div class="grid">
+      <% _images.forEach(function(src){ %>
+        <div class="img"><img src="<%= src %>" alt=""></div>
+      <% }) %>
+    </div>
+  <% } %>
+
+  <div class="scroll-x" style="margin-top:10px">
+    <table>
+      <thead>
+        <tr>
+          <th>Zdjęcie</th>
+          <th>Tytuł</th>
+          <th>Nr lotu</th>
+          <th>Sekcja</th>
+          <th>Stan</th>
+          <th>Cena</th>
+          <th>Data zakończenia</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% _viewLots.forEach(function(l){ %>
+          <% const _p = _getPrice(l); %>
+          <tr>
+            <td>
+              <img src="<%= (l && (Array.isArray(l.images) ? l.images[0] : l.images)) || '/img/placeholder.png' %>"
+                   alt="" style="width:60px;height:60px;object-fit:cover;border-radius:8px;background:#f4f4f4">
+            </td>
+            <td><%= (l && l.title) || '—' %></td>
+            <td><%= (l && (l.lotNumber || l._id)) || '—' %></td>
+            <td><%= (l && l.group) || '—' %></td>
+            <td><%= (l && l.condition) || '—' %></td>
+            <td><%= (_p !== null) ? _p.toFixed(2) : '—' %> zł</td>
+            <td><%= (l && l.endTime) ? new Date(l.endTime).toLocaleString('pl-PL') : '—' %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+<% } else { %>
+  <p class="muted">Nie znaleziono lotów w tej fakturze.</p>
+<% } %>
+
+    <!-- RAW JSON (diagnostyka) -->
+    <details style="margin-top:16px">
+      <summary>Pokaż surowe dane faktury (JSON)</summary>
+      <pre><%= JSON.stringify(invoice, null, 2) %></pre>
+    </details>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

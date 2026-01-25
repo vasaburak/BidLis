@@ -1,0 +1,129 @@
+<%- include('partials/header') %>
+<body class="page-super-lots">
+
+<section class="rvx-super-page" aria-labelledby="sl-title">
+  <div class="sl-head" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+    <h1 id="sl-title">Wszystkie super aukcje</h1>
+    <a href="/lots" class="btn-primary">Zobacz wszystkie aukcje</a>
+  </div>
+
+  <% if (!lots || !lots.length) { %>
+    <div class="sl-empty">Brak super aukcji.</div>
+  <% } else { %>
+
+    <!-- твій стандартний список карток -->
+    <div id="lotList">
+      <div class="category-lots">
+        <% lots.forEach(lot => { %>
+          <%- include('partials/lot-card', { lot, user }) %>
+        <% }) %>
+      </div>
+    </div>
+
+    <!-- JSON зображень для слайдерів у картках -->
+    <script type="text/template" id="lot-images-json">
+      <%- JSON.stringify(lots.reduce((acc, lot) => {
+        acc[lot._id] = lot.images || [];
+        return acc;
+      }, {})) %>
+    </script>
+
+    <!-- твій існуючий скрипт для карток (без змін логіки) -->
+    <script>
+      let imageIndexes = {};
+      let lotImages = {};
+
+      function initScripts() {
+        lotImages = JSON.parse(document.getElementById('lot-images-json')?.textContent || '{}');
+        imageIndexes = {};
+        for (const lotId in lotImages) imageIndexes[lotId] = 0;
+
+        updateCountdowns();
+
+        document.querySelectorAll('.fav-buttonn').forEach(button => {
+          const match = button.getAttribute('onclick')?.match(/['"](.+?)['"]/);
+          if (match) {
+            const lotId = match[1];
+            button.onclick = () => toggleFavorite(lotId, button);
+          }
+        });
+      }
+
+      function nextImage(lotId) {
+        const images = lotImages[lotId];
+        if (!images || images.length === 0) return;
+        imageIndexes[lotId] = (imageIndexes[lotId] + 1) % images.length;
+        document.getElementById('slider-image-' + lotId).src = images[imageIndexes[lotId]];
+      }
+
+      function prevImage(lotId) {
+        const images = lotImages[lotId];
+        if (!images || images.length === 0) return;
+        imageIndexes[lotId] = (imageIndexes[lotId] - 1 + images.length) % images.length;
+        document.getElementById('slider-image-' + lotId).src = images[imageIndexes[lotId]];
+      }
+
+      async function toggleFavorite(lotId, button) {
+        try {
+          if (event) event.preventDefault?.();
+          const res = await fetch(`/favorites/toggle/${lotId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+          });
+          const data = await res.json();
+
+          if (data.error === 'not_logged_in') {
+            alert('Musisz być zalogowany, aby dodać do ulubionych.');
+          } else if (data.success) {
+            button.classList.toggle('active');
+            const msg = document.getElementById('fav-message');
+            if (msg) {
+              msg.textContent = data.message || 'Zaktualizowano';
+              msg.style.display = 'block';
+              setTimeout(() => { msg.style.display = 'none'; msg.textContent = ''; }, 2000);
+            }
+          } else {
+            alert('❌ Błąd: nie udało się zapisać.');
+          }
+        } catch (err) {
+          console.error('💥 Błąd serwera:', err);
+          alert('⚠️ Wystąpił błąd serwera.');
+        }
+      }
+
+      function updateCountdowns() {
+        document.querySelectorAll('[data-endtime]').forEach(wrapper => {
+          const endTime = new Date(wrapper.dataset.endtime).getTime();
+          const now = Date.now();
+          const timerEl = wrapper.querySelector('.lot-timer');
+          if (!timerEl) return;
+          const distance = endTime - now;
+          if (distance <= 0) {
+            timerEl.textContent = 'Zakończono';
+          } else {
+            const d = Math.floor(distance / 86400000);
+            const h = Math.floor((distance % 86400000) / 3600000);
+            const m = Math.floor((distance % 3600000) / 60000);
+            const s = Math.floor((distance % 60000) / 1000);
+            timerEl.textContent = `${d}d ${h}g ${m}min ${s}s`;
+          }
+        });
+      }
+
+      setInterval(updateCountdowns, 1000);
+      document.addEventListener('DOMContentLoaded', initScripts);
+    </script>
+  <% } %>
+
+  <% if (totalPages > 1) { %>
+    <nav class="sl-pager" aria-label="Paginacja">
+      <% const prev = page > 1 ? page - 1 : null; const next = page < totalPages ? page + 1 : null; %>
+      <a class="sl-pagebtn <%= !prev ? 'disabled' : '' %>" href="<%= prev ? ('?page='+prev) : '#' %>">Poprzednia</a>
+      <span>Strona <%= page %> / <%= totalPages %></span>
+      <a class="sl-pagebtn <%= !next ? 'disabled' : '' %>" href="<%= next ? ('?page='+next) : '#' %>">Następna</a>
+    </nav>
+  <% } %>
+</section>
+
+</body>
+<%- include('partials/footer') %>

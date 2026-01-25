@@ -1,0 +1,266 @@
+<%- include('../partials/header') %>
+
+<div class="invoices-wrapper">
+  <h2>🧾 Moje faktury</h2>
+
+  <% if (!invoices || invoices.length === 0) { %>
+    <p class="empty-text">Brak wystawionych faktur.</p>
+  <% } else { %>
+
+    <!-- ДОДАЛИ id="invoicesGrid" -->
+    <div id="invoicesGrid" class="invoices-grid">
+      <% invoices.forEach(invoice => { %>
+      
+        <div class="invoice-card">
+          <div class="invoice-top">
+            <span class="invoice-date"><%= invoice.paymentDate ? new Date(invoice.paymentDate).toLocaleDateString('pl-PL') : '—' %></span>
+            <span class="invoice-id">ID: <%= invoice.invoiceId || 'Brak' %></span>
+          </div>
+
+          <div class="invoice-middle">
+            <div class="invoice-title">
+              <% if (invoice.lot && invoice.lot.title) { %>
+                <%= invoice.lot.title %>
+              <% } else if (invoice.lots && invoice.lots.length > 0) { %>
+                <% if (invoice.lots.length === 1) { %>
+                  <%= invoice.lots[0].title %>
+                <% } else { %>
+                  <%= invoice.lots.length %> licytacje
+                <% } %>
+              <% } else { %>
+                Bez nazwy
+              <% } %>
+            </div>
+
+            <div class="invoice-amount">
+              <%= (invoice.totals && typeof invoice.totals.totalAmount === 'number')
+                  ? invoice.totals.totalAmount.toFixed(2) + ' zł'
+                  : '— zł' %>
+            </div>
+          </div>
+
+          <div class="invoice-bottom">
+            <span class="invoice-status paid">🟢 Opłacona</span>
+            <a href="/invoices/<%= invoice._id %>" class="invoice-link">Zobacz szczegóły →</a>
+          </div>
+        </div>
+      <% }) %>
+    </div>
+
+    <!-- Пагінація -->
+    <%
+      const current = typeof page === 'number' ? page : 1;
+      const last = typeof totalPages === 'number' ? totalPages : 1;
+
+      // згенеруємо компактний ряд сторінок: 1 … (current-1) current (current+1) … last
+      function range(a,b){ const r=[]; for(let i=a;i<=b;i++) r.push(i); return r; }
+      const pages = [];
+      if (last <= 7) {
+        pages.push(...range(1,last));
+      } else {
+        pages.push(1);
+        if (current > 3) pages.push('…');
+        const start = Math.max(2, current - 1);
+        const end   = Math.min(last - 1, current + 1);
+        pages.push(...range(start, end));
+        if (current < last - 2) pages.push('…');
+        pages.push(last);
+      }
+      const prev = Math.max(1, current - 1);
+      const next = Math.min(last, current + 1);
+    %>
+
+    <nav class="pagination">
+      <a class="page-btn <%= current === 1 ? 'is-disabled' : '' %>" href="/invoices?page=<%= prev %>">← Poprzednia</a>
+
+      <div class="page-list">
+        <% pages.forEach(p => { %>
+          <% if (p === '…') { %>
+            <span class="page-ellipsis">…</span>
+          <% } else { %>
+            <a class="page-num <%= p === current ? 'is-active' : '' %>" href="/invoices?page=<%= p %>"><%= p %></a>
+          <% } %>
+        <% }) %>
+      </div>
+
+      <a class="page-btn <%= current === last ? 'is-disabled' : '' %>" href="/invoices?page=<%= next %>">Następna →</a>
+    </nav>
+
+  <% } %>
+</div>
+
+<%- include('../partials/footer') %>
+
+<style>
+/* Контейнер сторінки */
+.invoices-wrapper{
+  max-width: 1150px;          /* узгоджено з іншими сторінками */
+  margin: 30px auto;
+  padding: 0 20px;
+}
+
+/* Заголовок */
+.invoices-wrapper h2{
+  font-size: 2rem;
+  margin-bottom: 18px;
+  color: #003366;
+}
+
+/* Порожній стан */
+.empty-text{
+  text-align:center;
+  font-style:italic;
+  color:#777;
+}
+
+/* Сітка карток: 1/2/3/4 у ряд в залежності від ширини */
+.invoices-grid{
+  display:grid;
+  gap: 18px;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+}
+@media (min-width: 600px){
+  .invoices-grid{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 900px){
+  .invoices-grid{ grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1200px){
+  .invoices-grid{ grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Картка інвойсу */
+.invoice-card{
+  border:1px solid #e6eaf0;
+  border-radius:12px;
+  padding:16px 18px;
+  background:#fff;
+  box-shadow: 0 2px 10px rgba(0,0,0,.04);
+  transition: box-shadow .2s ease, transform .1s ease;
+}
+.invoice-card:hover{
+  box-shadow: 0 6px 18px rgba(0,0,0,.08);
+  transform: translateY(-1px);
+}
+
+.invoice-top{
+  display:flex; justify-content:space-between; align-items:center;
+  font-size:.92rem; color:#7a8797; margin-bottom:8px;
+}
+.invoice-id{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color:#95a1b1; }
+
+.invoice-title{
+  font-size:1.05rem; font-weight:600; color:#1f2a44;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.invoice-amount{
+  font-size:1.15rem; font-weight:700; color:#003366; margin-top:6px;
+}
+
+.invoice-bottom{
+  display:flex; justify-content:space-between; align-items:center; margin-top:12px;
+}
+.invoice-status{ font-weight:600; }
+.invoice-status.paid{ color:#2ecc71; }
+.invoice-status.unpaid{ color:#e74c3c; }
+
+.invoice-link{
+  text-decoration:none; color:#F57600; font-weight:700;
+}
+.invoice-link:hover{ color:#c95a00; }
+
+/* Пагінація */
+.pagination{
+  display:flex; align-items:center; justify-content:center;
+  gap: 10px; margin: 22px 0 8px;
+}
+.page-btn{
+  padding:8px 12px; border:1px solid #d0d7e2; border-radius:8px;
+  text-decoration:none; color:#003366; background:#fff;
+}
+.page-btn.is-disabled{
+  pointer-events:none; opacity:.5;
+}
+.page-list{ display:flex; gap:6px; align-items:center; }
+.page-num{
+  min-width:36px; height:36px; display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid #d0d7e2; border-radius:8px; text-decoration:none; color:#003366; background:#fff; font-weight:600;
+}
+.page-num.is-active{
+  background:#003366; color:#fff; border-color:#003366;
+}
+.page-ellipsis{ padding:0 6px; color:#99a6b8; }
+/* Контейнер сторінки */
+.invoices-wrapper{
+  max-width: 1150px;        /* ширина як на інших сторінках */
+  margin: 30px auto;
+  padding: 0 20px;
+}
+
+/* Сітка: ПРИМУСОВО grid (перебиваємо flex тощо) */
+#invoicesGrid{
+  display: grid !important;
+  width: 100% !important;
+  gap: 18px !important;
+  grid-auto-flow: row !important;
+  grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
+  justify-items: stretch !important;
+  align-items: stretch !important;
+}
+
+/* breakpoint-и для 2/3/4 в ряд */
+@media (min-width: 600px){
+  #invoicesGrid{ grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (min-width: 900px){
+  #invoicesGrid{ grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+}
+@media (min-width: 1200px){
+  #invoicesGrid{ grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+}
+
+/* Нормалізація елементів всередині (якщо глобальні стилі задають ширину) */
+#invoicesGrid > *{
+  width: auto !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Картка */
+.invoice-card{
+  border:1px solid #e6eaf0;
+  border-radius:12px;
+  padding:16px 18px;
+  background:#fff;
+  box-shadow: 0 2px 10px rgba(0,0,0,.04);
+  transition: box-shadow .2s ease, transform .1s ease;
+}
+.invoice-card:hover{
+  box-shadow: 0 6px 18px rgba(0,0,0,.08);
+  transform: translateY(-1px);
+}
+
+/* Дрібні стилі як було */
+.invoices-wrapper h2{ font-size:2rem; margin-bottom:18px; color:#003366; }
+.empty-text{ text-align:center; font-style:italic; color:#777; }
+.invoice-top{ display:flex; justify-content:space-between; align-items:center; font-size:.92rem; color:#7a8797; margin-bottom:8px; }
+.invoice-id{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color:#95a1b1; }
+.invoice-title{ font-size:1.05rem; font-weight:600; color:#1f2a44; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.invoice-amount{ font-size:1.15rem; font-weight:700; color:#003366; margin-top:6px; }
+.invoice-bottom{ display:flex; justify-content:space-between; align-items:center; margin-top:12px; }
+.invoice-status{ font-weight:600; }
+.invoice-status.paid{ color:#2ecc71; }
+.invoice-status.unpaid{ color:#e74c3c; }
+.invoice-link{ text-decoration:none; color:#F57600; font-weight:700; }
+.invoice-link:hover{ color:#c95a00; }
+
+/* Пагінація */
+.pagination{ display:flex; align-items:center; justify-content:center; gap:10px; margin:22px 0 8px; }
+.page-btn{ padding:8px 12px; border:1px solid #d0d7e2; border-radius:8px; text-decoration:none; color:#003366; background:#fff; }
+.page-btn.is-disabled{ pointer-events:none; opacity:.5; }
+.page-list{ display:flex; gap:6px; align-items:center; }
+.page-num{ min-width:36px; height:36px; display:inline-flex; align-items:center; justify-content:center; border:1px solid #d0d7e2; border-radius:8px; text-decoration:none; color:#003366; background:#fff; font-weight:600; }
+.page-num.is-active{ background:#003366; color:#fff; border-color:#003366; }
+.page-ellipsis{ padding:0 6px; color:#99a6b8; }
+
+</style>

@@ -1,0 +1,205 @@
+<%- include('../partials/header') %>
+<head>
+  <meta charset="utf-8"/>
+  <title>Kolejka wydania</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+
+  <style>
+    /* ===== ІЗОЛЬОВАНИЙ CONTAINER (нічого не чіпає body) ===== */
+    .cq-shell, .cq-shell * { box-sizing: border-box; }
+
+    .cq-shell{
+      --cq-head: 0px; --cq-foot: 0px; --cq-pad: clamp(22px, 3.5vw, 20px);
+      --cq-fg:#0f172a; --cq-muted:#64748b; --cq-line:#e2e8f0;
+      min-height:100dvh; color:var(--cq-fg);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,"Noto Sans",sans-serif;
+      padding: calc(var(--cq-head) + env(safe-area-inset-top,0px) + var(--cq-pad))
+               var(--cq-pad)
+               calc(var(--cq-foot) + env(safe-area-inset-bottom,0px) + var(--cq-pad));
+      overflow-x:hidden;
+    }
+    .cq-main{ max-width:960px; margin:0 auto; }
+
+    .cq-title{ margin:0 0 12px; font-weight:800; font-size:clamp(20px,5.2vw,24px); }
+    .cq-muted{ color:var(--cq-muted); }
+
+    .cq-card{
+      background:#f8fafc; border:1px solid var(--cq-line);
+      border-radius:12px; box-shadow:0 1px 0 rgba(0,0,0,.03); padding:12px;
+    }
+
+    /* таблиця в обгортці (горизонтальний скрол лише тут) */
+    .cq-tablewrap{ border:1px solid var(--cq-line); border-radius:12px; background:#fff; overflow:auto; -webkit-overflow-scrolling:touch; }
+
+    table.cq-table{
+      width:100%; min-width:520px; border-collapse:separate; border-spacing:0;
+    }
+    .cq-table thead th{
+      position:sticky; top:0; z-index:1; background:#f1f5f9; color:var(--cq-fg);
+      font-weight:700; font-size:12px; text-transform:uppercase; letter-spacing:.02em;
+      border-bottom:1px solid var(--cq-line); padding:10px;
+    }
+    .cq-table tbody td{
+      padding:12px 10px; border-bottom:1px solid #eef2f7; vertical-align:middle; word-break:break-word;
+    }
+
+    /* рядок — клікабельний по всій площі */
+    .cq-row{ cursor:pointer; }
+    .cq-row:hover td{ background:#f8fafc; }
+    .cq-row:focus-within td{ outline:2px solid #93c5fd; outline-offset:-2px; background:#f0f9ff; }
+
+    .cq-badge{
+      display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; white-space:nowrap;
+      padding:4px 10px; border-radius:999px; border:1px solid transparent;
+    }
+    .b-pending{ background:#fff7ed; color:#c2410c; border-color:#fed7aa; }
+    .b-progress{ background:#ecfeff; color:#0e7490; border-color:#a5f3fc; }
+    .b-ready{ background:#ecfdf5; color:#047857; border-color:#a7f3d0; }
+    .b-done{ background:#eef2ff; color:#3730a3; border-color:#c7d2fe; }
+    .b-cancel{ background:#fef2f2; color:#991b1b; border-color:#fecaca; }
+    .b-error{ background:#fff1f2; color:#be123c; border-color:#fecdd3; }
+
+    .cq-btn{ display:inline-block; padding:10px 12px; border:1px solid var(--cq-line); border-radius:8px; background:#fff; color:var(--cq-fg); font-weight:600; text-decoration:none; white-space:nowrap; }
+    .cq-btn:hover{ background:#f1f5f9; }
+
+    /* мобільне спрощення */
+    @media (max-width:720px){
+      .col-num{ width:1%; white-space:nowrap; }
+      .col-actions{ width:1%; white-space:nowrap; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="cq-shell" id="cq">
+    <main class="cq-main">
+      <h1 class="cq-title">Kolejka wydania</h1>
+      <p class="cq-muted">Lista aktualizuje się automatycznie.</p>
+
+      <div class="cq-card">
+        <div class="cq-tablewrap">
+          <table class="cq-table" id="tbl" aria-label="Kolejka do wydania">
+            <thead>
+              <tr>
+                <th class="col-num">Kolejka</th>
+                <th>Klient</th>
+                <th>Status</th>
+                <th class="col-actions">Akcja</th>
+              </tr>
+            </thead>
+            <tbody id="rows">
+              <tr><td colspan="4" class="cq-muted">Ładowanie…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- вимірювач хедера/футера тільки для контейнера -->
+  <script>
+    (function(){
+      var root = document.getElementById('cq'); if(!root) return;
+      function measure(sel){ var n=document.querySelectorAll(sel.join(',')),h=0,f=false;
+        n.forEach(el=>{ var cs=getComputedStyle(el); if(/fixed|sticky/i.test(cs.position)){ f=true; h=Math.max(h, el.getBoundingClientRect().height||0); }});
+        return f?h:0;
+      }
+      function setBars(){
+        root.style.setProperty('--cq-head', (measure(['header','#header','.header','.topbar','nav[role="navigation"]','.site-header'])||0)+'px');
+        root.style.setProperty('--cq-foot', (measure(['footer','#footer','.footer','.bottombar','[data-fixed-footer]'])||0)+'px');
+      }
+      window.addEventListener('load', setBars);
+      window.addEventListener('resize', setBars);
+      window.addEventListener('orientationchange', setBars);
+      setTimeout(setBars, 0);
+    })();
+  </script>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    // мапа бейджів статусу (без відсотків/прогресу)
+    function statusBadge(s){
+      var map = {
+        PENDING_PICK:     { text:'Oczekuje na kompletację', cls:'b-pending'  },
+        IN_PROGRESS:      { text:'W realizacji',            cls:'b-progress' },
+        READY_FOR_PICKUP: { text:'Gotowe do odbioru',       cls:'b-ready'    },
+        DELIVERED:        { text:'Wydane',                  cls:'b-done'     },
+        CANCELED:         { text:'Anulowane',               cls:'b-cancel'   },
+        ERROR:            { text:'Błąd',                    cls:'b-error'    }
+      };
+      var rec = map[s] || { text: s || '—', cls:'b-error' };
+      return '<span class="cq-badge '+rec.cls+'">'+rec.text+'</span>';
+    }
+
+    // генерація рядка (клік по всьому рядку відкриває замовлення)
+    function makeRow(q, idx){
+      var href = '/staff/orders/'+ q.invoiceId +'/view';
+      var name = (q.user && (q.user.name || q.user.email)) || '—';
+      var pos  = (idx+1);             // позиція в поточному списку
+      var ticket = q.number ? ('<span class="cq-muted" style="font-size:12px">#'+q.number+'</span>') : '';
+
+      var tr = document.createElement('tr');
+      tr.className = 'cq-row';
+      tr.tabIndex = 0;                // доступність з клавіатури
+      tr.setAttribute('role','link');
+      tr.dataset.href = href;
+
+      tr.innerHTML = `
+        <td class="col-num"><strong>${pos}</strong><br>${ticket}</td>
+        <td>${name}</td>
+        <td>${statusBadge(q.status)}</td>
+        <td class="col-actions"><a href="${href}" class="cq-btn">Otwórz</a></td>
+      `;
+      return tr;
+    }
+
+    async function loadQueue(){
+      try{
+        const r = await fetch('/staff/queue', { headers: { 'Accept':'application/json' }});
+        const data = await r.json();
+        const tbody = document.getElementById('rows');
+        tbody.innerHTML = '';
+
+        if (!data || !data.queue || !data.queue.length){
+          tbody.innerHTML = '<tr><td colspan="4" class="cq-muted">Brak oczekujących.</td></tr>';
+          return;
+        }
+        data.queue.forEach((q,i)=> tbody.appendChild(makeRow(q,i)));
+      } catch(e){
+        const tbody = document.getElementById('rows');
+        tbody.innerHTML = '<tr><td colspan="4" class="cq-muted">Błąd ładowania listy.</td></tr>';
+        console.error('[staff/queue] loadQueue error:', e);
+      }
+    }
+
+    // делегований клік/Enter/Space по всьому рядку
+    (function(){
+      const tbody = document.getElementById('rows');
+      if(!tbody) return;
+      tbody.addEventListener('click', function(ev){
+        const tr = ev.target.closest('tr.cq-row[data-href]');
+        if (tr) window.location.href = tr.dataset.href;
+      });
+      tbody.addEventListener('keydown', function(ev){
+        if (ev.key !== 'Enter' && ev.key !== ' ') return;
+        const tr = ev.target.closest('tr.cq-row[data-href]');
+        if (tr){ ev.preventDefault(); window.location.href = tr.dataset.href; }
+      });
+    })();
+
+    // автооновлення
+    (function(){
+      if (typeof io === 'undefined') return;
+      const ns = io('/pickup');       // залишаємо дефолтний path /socket.io
+      ns.on('queue.updated', loadQueue);
+      ns.on('order.locked', loadQueue);
+      ns.on('order.readyForPickup', loadQueue);
+      ns.on('order.delivered', loadQueue);
+      ns.on('order.canceled', loadQueue);
+    })();
+
+    loadQueue();
+    setInterval(loadQueue, 10000); // fallback на випадок втрати сокета
+  </script>
+</body>
+<%- include('../partials/footer') %>

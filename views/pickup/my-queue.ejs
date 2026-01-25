@@ -1,0 +1,589 @@
+<%- include('../partials/header') %>
+<head>
+  <meta charset="utf-8"/>
+  <title>Twoja kolejka</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <style>
+  /* Змінні для висот барів та safe-area */
+  :root{
+    --header-h: 64px;              /* буде перезаписано з JS */
+    --footer-h: 0px;               /* буде перезаписано з JS */
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Щоб якір/скрол не ховався під хедером */
+  html{ scroll-padding-top: calc(var(--header-h) + var(--safe-top)); }
+
+  *{ box-sizing: border-box; }
+  html, body{ min-height: 100dvh; }  /* 100dvh — коректно на мобільних */
+  body{
+    margin:0;
+    background:#fff; color:#111;
+    font-family: system-ui,-apple-system,Segoe UI,Roboto,Arial,"Noto Sans",sans-serif;
+
+    /* Головні відступи: ВЕРХ = фіксований хедер + safe-area + буфер
+                         НИЗ  = фіксований футер + safe-area + буфер */
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-top: calc(var(--header-h) + var(--safe-top) + 20px);   /* ↑ збільшив як просив */
+    padding-bottom: calc(var(--footer-h) + var(--safe-bottom) + 20px);
+  }
+
+  /* Контейнер сторінки: займає всю видиму висоту мінус бари */
+  main#q-main{
+    max-width: 800px;
+    margin: 0 auto;
+    min-height: calc(100dvh - var(--header-h) - var(--footer-h) - var(--safe-top) - var(--safe-bottom) - 40px);
+    /* 40px — сумарний буфер відступів зверху/знизу (20+20) */
+  }
+
+  h1{ font-size:22px; margin:0 0 12px; }
+  .card{ border:1px solid #e5e7eb; border-radius:12px; padding:14px; background:#fafafa; box-shadow:0 1px 0 rgba(0,0,0,.03); }
+  .row{ display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .num{ font-size:28px; font-weight:800; }
+  .muted{ color:#666; font-size:13px; }
+  .status{ display:inline-block; padding:2px 8px; border:1px solid #e5e7eb; border-radius:999px; background:#fff; font-size:12px; }
+  .progress{ height:10px; background:#eee; border-radius:6px; overflow:hidden; margin-top:8px;}
+  .bar{ height:100%; background:#22c55e; width:0%; transition: width .25s; }
+
+  /* Штрих-код / код — робимо читабельним і не залежним від висоти в'юпорту */
+  .code{
+    font-weight:700; letter-spacing:.5px; text-align:center; margin:12px 0 8px;
+    font-size: clamp(18px, 5vw, 28px);
+    line-height: 1.25;
+    word-break: break-word;
+  }
+  .qr{ text-align:center; }
+  .hint{ margin-top:6px; text-align:center; color:#444; }
+
+  @media (max-width:600px){
+    body{
+      padding-left: 12px;
+      padding-right: 12px;
+      /* верхній відступ ще більший на дуже вузьких екранах */
+      padding-top: calc(var(--header-h) + var(--safe-top) + 64px);
+    }
+    .card{ padding:12px; }
+  }
+
+
+  /* === READY: sticky bar + fullscreen overlay + анімації + доступність === */
+.ready-sticky{
+  position: fixed; left:0; right:0; top:0;
+  z-index: 9999;
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  padding: 10px 14px;
+  background: linear-gradient(90deg, #16a34a, #22c55e, #16a34a);
+  background-size: 200% 100%;
+  animation: stripe 2.5s linear infinite;
+  color:#fff; font-weight:900; letter-spacing:.4px;
+  text-transform: uppercase;
+  box-shadow: 0 2px 10px rgba(0,0,0,.15);
+}
+.ready-sticky .blink-dot{
+  width:12px; height:12px; border-radius:50%;
+  background:#fff;
+  box-shadow:0 0 0 0 rgba(255,255,255,.7);
+  animation: pulseDot 1s ease-in-out infinite;
+}
+
+/* fullscreen overlay */
+.ready-overlay{
+  position: fixed; inset:0; z-index: 10000;
+  background: radial-gradient(ellipse at center, rgba(236,253,245,.98), rgba(16,185,129,.95));
+  backdrop-filter: blur(2px);
+  display:flex; align-items:center; justify-content:center;
+  padding: max(16px, calc(var(--safe-top) + 16px)) 16px max(16px, calc(var(--safe-bottom) + 16px));
+}
+.ro-box{
+  width:min(680px, 96vw);
+  background:#fff; border-radius:20px; padding:24px;
+  text-align:center;
+  box-shadow:0 20px 60px rgba(16,185,129,.35);
+  border:3px solid #16a34a;
+  animation: popIn .25s ease-out;
+}
+.ro-icon{ font-size:64px; line-height:1; margin-bottom:6px; }
+.ro-title{ font-size: clamp(22px, 3.6vw, 34px); margin:6px 0 6px; font-weight:900; color:#065f46; }
+.ro-desc{ font-size: clamp(15px, 2.6vw, 18px); color:#0f5132; margin: 6px 0 14px; }
+.ro-code{
+  display:inline-block; margin:10px 0 16px; font-weight:900; letter-spacing:.5px;
+  font-size: clamp(20px, 5vw, 28px); color:#111; padding:8px 14px; border-radius:12px;
+  background:#f0fdf4; border:2px dashed #16a34a;
+}
+.ro-actions{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+.ro-btn{
+  appearance:none; border:0; border-radius:12px; padding:12px 16px; font-weight:800;
+  cursor:pointer; transition: transform .05s ease, box-shadow .2s ease;
+}
+.ro-btn:active{ transform: translateY(1px) scale(.99); }
+.ro-btn.primary{ background:#16a34a; color:#fff; box-shadow:0 6px 20px rgba(22,163,74,.35); }
+.ro-btn.secondary{ background:#e5f9ef; color:#065f46; }
+.ro-badge{
+  display:inline-flex; align-items:center; gap:8px;
+  background:#ecfdf5; color:#065f46; border:2px solid #16a34a; border-radius:999px;
+  padding:8px 12px; font-weight:800; margin: 8px auto 6px;
+}
+
+/* confetti (легкий CSS, без бібліотек) */
+.confetti{
+  position:fixed; inset:0; pointer-events:none; z-index: 10001;
+}
+.confetti i{
+  position:absolute; top:-10px; width:8px; height:14px; opacity:.9;
+  animation: drop 2.2s linear forwards;
+}
+
+/* keyframes */
+@keyframes stripe{ 0%{background-position:0% 0} 100%{background-position:200% 0} }
+@keyframes pulseDot{
+  0%{ transform:scale(1); box-shadow:0 0 0 0 rgba(255,255,255,.7) }
+  70%{ transform:scale(1.1); box-shadow:0 0 0 14px rgba(255,255,255,0) }
+  100%{ transform:scale(1) }
+}
+@keyframes popIn{ from{ transform:scale(.98); opacity:0 } to { transform:scale(1); opacity:1 } }
+@keyframes drop{
+  to { transform: translateY(110vh) rotate(360deg); }
+}
+
+/* не мигати, якщо користувач проти руху */
+@media (prefers-reduced-motion: reduce){
+  .ready-sticky{ animation:none }
+  .ready-sticky .blink-dot{ animation:none }
+  .ro-box{ animation:none }
+}
+
+/* утиліти */
+.hide{ display:none !important; }
+
+  /* === READY highlight === */
+.ready-banner{
+  margin-top:12px;
+  border:2px solid #16a34a;
+  background:#ecfdf5;
+  color:#065f46;
+  border-radius:12px;
+  padding:12px;
+  font-weight:800;
+  text-align:center;
+  box-shadow:0 0 0 0 rgba(22,163,74,.35);
+  animation: readyGlow 1.2s ease-in-out infinite;
+}
+.ready-banner .sub{
+  display:block;
+  font-weight:600;
+  color:#0f5132;
+  opacity:.9;
+  margin-top:4px;
+}
+.card.is-ready{
+  border-color:#16a34a !important;
+  box-shadow:0 0 0 0 rgba(22,163,74,.35);
+  animation: pulseBorder 1.2s ease-in-out infinite;
+}
+
+/* Анімації */
+@keyframes pulseBorder{
+  0%  { box-shadow:0 0 0 0 rgba(22,163,74,.35); }
+  70% { box-shadow:0 0 0 12px rgba(22,163,74,0); }
+  100%{ box-shadow:0 0 0 0 rgba(22,163,74,0); }
+}
+@keyframes readyGlow{
+  0%  { filter:none; }
+  50% { filter:brightness(1.05); }
+  100%{ filter:none; }
+}
+
+
+</style>
+</head>
+<body>
+    <main id="q-main">
+ 
+ 
+  <%
+    // Статуси → польською
+    const statusPL = {
+      PENDING_PICK: 'Oczekuje na kompletację',
+      IN_PROGRESS: 'W realizacji (kompletacja)',
+      READY_FOR_PICKUP: 'Gotowe do odbioru',
+      DELIVERED: 'Wydane / Odebrane',
+      CANCELED: 'Anulowane',
+      ERROR: 'Błąd'
+    };
+    // Плюралізація польська (просте правило: 1/2-4/інше)
+    function ppl(n){
+      n = Number(n)||0;
+      const rest10 = n % 10, rest100 = n % 100;
+      if (n === 1) return 'osoba';
+      if (rest10 >= 2 && rest10 <= 4 && !(rest100 >= 12 && rest100 <= 14)) return 'osoby';
+      return 'osób';
+    }
+  %>
+
+  <h1>Twoja kolejka</h1>
+
+  <% if (!summary) { %>
+    <div class="card">
+      <p><strong>Brak aktywnych biletów.</strong></p>
+      <p>Możliwe powody:</p>
+      <ul>
+        <li>Nie masz teraz wygranych do <em>odbioru osobistego</em> (wybrana była dostawa).</li>
+        <li>Nic nie wygrałeś w ostatnim czasie.</li>
+        <li>Twój bilet z dzisiaj został już zamknięty (odebrane lub anulowane).</li>
+      </ul>
+      <p>Jeśli uważasz, że to pomyłka — zeskanuj dzisiejszy kod przy wejściu lub odwiedź <a href="/my-wins">Moje wygrane</a>.</p>
+    </div>
+  <% } else { %>
+ 
+
+    <div class="card" id="q-card"
+         data-invoice="<%= summary.invoiceId %>"
+         data-user="<%= user ? user._id : '' %>">
+      <div class="row">
+        <div>Twój numer: <span class="num" id="q-number"><%= summary.number %></span></div>
+        <div class="status" id="q-status"><%= statusPL[summary.status] || summary.status %></div>
+      </div>
+
+      <div style="margin-top:8px" class="muted">
+        Przed Tobą czeka:
+        <span id="q-ahead"><%= summary.ahead %></span>
+        <span id="q-ahead-label"><%= ppl(summary.ahead) %></span>.
+      </div>
+
+      <div class="progress">
+        <% const pct = Math.max(0, Math.min(100, Number(summary && summary.progress) || 0)); %>
+        <div class="bar" id="q-bar" data-pct="<%- pct %>"></div>
+      </div>
+
+      <div class="code" id="q-code"><%= summary.code || '' %></div>
+      <% if (qrDataUrl) { %>
+        <div class="qr"><img src="<%= qrDataUrl %>" alt="QR" style="max-width:240px;width:100%;height:auto"></div>
+      <% } %>
+<!-- STICKY top banner (спрацьовує при READY) -->
+<div id="ready-sticky" class="ready-sticky hide" role="status" aria-live="assertive">
+  <span class="blink-dot" aria-hidden="true"></span>
+  <span>✅ GOTOWE DO ODBIORU</span>
+</div>
+
+<!-- FULLSCREEN OVERLAY (відкриваємо при переході в READY) -->
+<div id="ready-overlay" class="ready-overlay hide" role="alertdialog" aria-modal="true" aria-labelledby="ro-title" aria-describedby="ro-desc">
+  <div class="ro-box">
+    <div class="ro-icon">✅</div>
+    <div class="ro-badge">100% • Zamówienie gotowe do odbioru</div>
+    <h2 id="ro-title" class="ro-title">Podejdź do wydania i pokaż kod</h2>
+    <p id="ro-desc" class="ro-desc">Twoja kolejka została zakończona. Dziękujemy!</p>
+    <div id="ro-code" class="ro-code"><%= summary && summary.code ? summary.code : '' %></div>
+    <div class="ro-actions">
+      <button id="ro-ok" class="ro-btn primary">OK, rozumiem</button>
+      <button id="ro-sound" class="ro-btn secondary">🔊 Włącz dźwięk</button>
+    </div>
+  </div>
+</div>
+
+<!-- confetti container -->
+<div id="confetti" class="confetti hide" aria-hidden="true"></div>
+
+
+      <div class="hint" id="q-hint">
+        <% if (summary.status === 'IN_PROGRESS') { %>
+          Prawie gotowe — prosimy czekać.
+        <% } else if (summary.status === 'READY_FOR_PICKUP') { %>
+          Gotowe do odbioru — podejdź do wydania.
+        <% } else if (summary.status === 'DELIVERED') { %>
+          Wydane — dziękujemy!
+        <% } else { %>
+          Czekaj na swoją kolej. Postęp aktualizuje się na żywo.
+        <% } %>
+      </div>
+    </div>
+  <% } %>
+</main>
+
+
+<audio id="ready-sound" preload="auto">
+  <!-- Якщо маєш власний файл — підстав джерело: -->
+  <!-- <source src="/media/ready.mp3" type="audio/mpeg"> -->
+</audio>
+
+
+  <!-- Потрібен клієнт Socket.IO -->
+  <script src="/socket.io/socket.io.js"></script>
+
+  <script>
+
+  // Відступ під фіксований header (підтримує різні селектори + ресайз/орієнтацію)
+(function(){
+  function setHeaderPadding(){
+    var selectors = ['header', '#header', '.header', '.topbar', 'nav[role="navigation"]', '.site-header'];
+    var nodes = [];
+    selectors.forEach(sel => nodes = nodes.concat(Array.from(document.querySelectorAll(sel))));
+    var h = 0, fixedFound = false;
+
+    nodes.forEach(el => {
+      var cs = getComputedStyle(el);
+      if (/fixed|sticky/i.test(cs.position)) {
+        fixedFound = true;
+        var rectH = Math.max(el.getBoundingClientRect().height || 0, el.offsetHeight || 0);
+        h = Math.max(h, rectH);
+      }
+    });
+
+    document.documentElement.style.setProperty('--header-h', (fixedFound ? h : 0) + 'px');
+  }
+
+  // перерахувати при завантаженні/ресайзі/зміні орієнтації
+  window.addEventListener('load', setHeaderPadding);
+  window.addEventListener('resize', setHeaderPadding);
+  window.addEventListener('orientationchange', setHeaderPadding);
+  // інколи корисно ще раз після побудови DOM
+  setTimeout(setHeaderPadding, 0);
+})();
+
+function fireConfetti(){
+  var box = document.getElementById('confetti');
+  if(!box) return;
+  box.classList.remove('hide');
+  // створюємо ~80 шматочків
+  var colors = ['#16a34a','#22c55e','#86efac','#dcfce7','#ffffff','#0f766e'];
+  for(let i=0;i<80;i++){
+    let el = document.createElement('i');
+    el.style.left = (Math.random()*100)+'vw';
+    el.style.background = colors[Math.floor(Math.random()*colors.length)];
+    el.style.transform = 'translateY(-10px) rotate('+(Math.random()*360)+'deg)';
+    el.style.animationDuration = (1.8 + Math.random()*1.2)+'s';
+    el.style.opacity = 0.7 + Math.random()*0.3;
+    box.appendChild(el);
+    setTimeout(()=> el.remove(), 2500);
+  }
+  // автоприховати контейнер
+  setTimeout(()=> box.classList.add('hide'), 2600);
+}
+
+async function notifyNative(title, body){
+  try{
+    if(!('Notification' in window)) return;
+    if(Notification.permission === 'granted'){
+      new Notification(title, { body });
+    }else if(Notification.permission !== 'denied'){
+      let p = await Notification.requestPermission();
+      if(p === 'granted') new Notification(title, { body });
+    }
+  }catch(_){}
+}
+
+function toggleReadyUI(isReady){
+  var card    = document.getElementById('q-card');
+  var banner  = document.getElementById('ready-banner');
+  var sticky  = document.getElementById('ready-sticky');
+  var overlay = document.getElementById('ready-overlay');
+  if (!card) return;
+
+  if (isReady){
+    card.classList.add('is-ready');
+    if (banner) banner.classList.remove('hide');
+    if (sticky) sticky.classList.remove('hide');
+    if (overlay) overlay.classList.remove('hide');
+
+    // вібрація
+    if (navigator.vibrate) { try { navigator.vibrate([240, 120, 240]); } catch(_){} }
+
+    // спроба зіграти аудіо
+    var snd = document.getElementById('ready-sound');
+    if (snd && typeof snd.play === 'function'){
+      snd.currentTime = 0;
+      snd.play().catch(function(){
+        // якщо автоплей заблокований — підсвічуємо кнопку "Włącz dźwięk"
+        var btn = document.getElementById('ro-sound');
+        if(btn){ btn.classList.add('primary'); btn.classList.remove('secondary'); }
+      });
+    } else {
+      // fallback: короткий біп через WebAudio
+      try{
+        var ctx = new (window.AudioContext||window.webkitAudioContext)();
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'triangle'; o.frequency.value = 880; g.gain.value = 0.001; o.connect(g); g.connect(ctx.destination);
+        o.start(); g.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.00001, ctx.currentTime + 0.6); o.stop(ctx.currentTime + 0.6);
+      }catch(_){}
+    }
+
+    // нотифікація ОС
+    notifyNative('Gotowe do odbioru', 'Podejdź do wydania i pokaż kod.');
+
+    // конфеті
+    fireConfetti();
+
+    // фокус/скрол
+    try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch(_){}
+    // миготливий заголовок вкладки
+    try{
+      var origTitle = document.title, i=0;
+      window.__readyTitleInt && clearInterval(window.__readyTitleInt);
+      window.__readyTitleInt = setInterval(function(){
+        document.title = (++i % 2 === 0) ? '✅ GOTOWE DO ODBIORU' : origTitle;
+      }, 1200);
+    }catch(_){}
+  } else {
+    card.classList.remove('is-ready');
+    if (banner) banner.classList.add('hide');
+    if (sticky) sticky.classList.add('hide');
+    if (overlay) overlay.classList.add('hide');
+    // скинути заголовок
+    if (window.__readyTitleInt){ clearInterval(window.__readyTitleInt); window.__readyTitleInt = null; }
+  }
+}
+
+function showQueueResetMessage() {
+  try { toggleReadyUI(false); } catch(_) {}
+  var main = document.getElementById('q-main');
+  if (!main) return;
+  main.innerHTML = `
+    <div class="card">
+      <p><strong>Kolejka anulowana.</strong></p>
+      <p>Proszę zeskanować dzisiejszy kod przy wejściu, aby ponownie dołączyć do kolejki.</p>
+      <p><a href="/qr/daily/view">Pokaż QR na dziś</a></p>
+    </div>
+  `;
+}
+
+var lastStatus = '<%- (summary && summary.status) ? summary.status : "" %>';
+
+function updateUI(s){
+  if(!s) return;
+  var statusPL = {
+    PENDING_PICK: 'Oczekuje na kompletację',
+    IN_PROGRESS: 'W realizacji (kompletacja)',
+    READY_FOR_PICKUP: 'Gotowe do odbioru',
+    DELIVERED: 'Wydane / Odebrane',
+    CANCELED: 'Anulowane',
+    ERROR: 'Błąd'
+  };
+  var qNum  = document.getElementById('q-number');
+  var qSt   = document.getElementById('q-status');
+  var qAh   = document.getElementById('q-ahead');
+  var qAhL  = document.getElementById('q-ahead-label');
+  var qBar  = document.getElementById('q-bar');
+  var qHint = document.getElementById('q-hint');
+  var qCode = document.getElementById('q-code');
+
+  if(qNum && typeof s.number !== 'undefined') qNum.textContent = s.number;
+  if(qSt  && s.status) qSt.textContent = statusPL[s.status] || s.status;
+  if(qAh  && typeof s.ahead === 'number') {
+    qAh.textContent = s.ahead;
+    if(qAhL){
+      var n = Number(s.ahead)||0, r10=n%10, r100=n%100;
+      qAhL.textContent = (n===1) ? 'osoba' : ((r10>=2 && r10<=4 && !(r100>=12 && r100<=14)) ? 'osoby' : 'osób');
+    }
+  }
+  if(qBar && typeof s.progress === 'number'){
+    var p = Math.max(0, Math.min(100, Number(s.progress)||0));
+    qBar.style.width = p + '%';
+    qBar.setAttribute('aria-valuenow', p);
+  }
+  if(qHint && s.status){
+    qHint.textContent =
+      s.status === 'IN_PROGRESS'      ? 'Prawie gotowe — prosimy czekać.' :
+      s.status === 'READY_FOR_PICKUP' ? 'Gotowe do odbioru — podejdź do wydania.' :
+      s.status === 'DELIVERED'        ? 'Wydane — dziękujemy!' :
+                                        'Czekaj na swoją kolej. Postęp aktualizuje się na żywo.';
+  }
+  if(qCode && s.code && !qCode.textContent){ qCode.textContent = s.code; }
+  // показати код і в overlay
+  var roCode = document.getElementById('ro-code');
+  if(roCode && s.code){ roCode.textContent = s.code; }
+
+  // ТРИГЕР ПЕРЕХОДУ СТАТУСУ
+  if(s.status && s.status !== lastStatus){
+    if(s.status === 'READY_FOR_PICKUP'){
+      toggleReadyUI(true);
+    } else if (s.status === 'DELIVERED' || s.status === 'CANCELED' || s.status === 'ERROR'){
+      toggleReadyUI(false);
+    }
+    lastStatus = s.status;
+  }
+}
+
+
+(function(){
+  var ok = document.getElementById('ro-ok');
+  var sndBtn = document.getElementById('ro-sound');
+  var overlay = document.getElementById('ready-overlay');
+  var snd = document.getElementById('ready-sound');
+
+  if(ok){
+    ok.addEventListener('click', function(){
+      if(overlay) overlay.classList.add('hide');
+    });
+  }
+  if(sndBtn && snd){
+    sndBtn.addEventListener('click', function(){
+      // якщо немає джерела — синтез будьпінгу
+      if(!snd.src){
+        try{
+          var ctx = new (window.AudioContext||window.webkitAudioContext)();
+          var o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'sine'; o.frequency.value = 1046; g.gain.value = 0.0001; o.connect(g); g.connect(ctx.destination);
+          o.start(); g.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.00001, ctx.currentTime + 0.5); o.stop(ctx.currentTime + 0.5);
+        }catch(_){}
+      }else{
+        try{ snd.currentTime = 0; snd.play(); }catch(_){}
+      }
+    });
+  }
+})();
+
+async function fetchSummary(){
+  try{
+    var r = await fetch('/queue/my.json', { credentials: 'same-origin' });
+    if(!r.ok) return;
+    var data = await r.json();
+    if (!data || !data.summary) { showQueueResetMessage(); return; }
+    updateUI(data.summary);
+  }catch(e){}
+}
+
+    setInterval(fetchSummary, 15000);
+
+
+// якщо вже був READY на момент рендера — підсвітити одразу
+if (lastStatus === 'READY_FOR_PICKUP'){
+  toggleReadyUI(true);
+}
+    
+(function () {
+  if (typeof window === 'undefined' || typeof window.io === 'undefined') return;
+  var card = document.getElementById('q-card');
+  if (!card) return;
+
+  var userId = card.getAttribute('data-user') || '';
+  var invId  = card.getAttribute('data-invoice') || '';
+  if (!userId) return;
+
+  var ns = window.io('/pickup'); 
+  ns.emit('user.join', { userId: userId });
+  if (invId) ns.emit('invoice.join', { invoiceId: invId });
+
+  function isMine(p){ return p && invId && p.invoiceId === invId; }
+
+  ns.on('order.locked',         function(p){ if(isMine(p)) fetchSummary(); });
+  ns.on('order.progress',       function(p){ if(isMine(p)) updateUI({ progress: Number(p.progress)||0, status: 'IN_PROGRESS' }); });
+  ns.on('order.readyForPickup', function(p){ if(isMine(p)) updateUI({ status: 'READY_FOR_PICKUP', progress: 100 }); });
+ ns.on('order.delivered',      function(p){
+   if (!isMine(p)) return;
+   // миттєвий редірект на сторінку успіху (без авто-створення нової черги)
+   var url = (p && p.redirectTo) || '/queue/success';
+   window.location.replace(url);
+ });
+  ns.on('order.canceled',       function(p){ if(isMine(p)) fetchSummary(); });
+  ns.on('queue.reset',                  function(){ showQueueResetMessage(); });
+  ns.on('queue.updated',                function(){ fetchSummary(); });
+  ns.on('order.status',         function(p){ if(isMine(p)) updateUI({ status: p.status }); });
+})();
+  </script>
+  
+
+</body>
+<%- include('../partials/footer') %>

@@ -1,0 +1,55 @@
+<%- include('partials/header') %>
+
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: Arial, sans-serif;
+      background: url('/img/3banner.jpg') repeat;
+      background-size: 370px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .error-box {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 35px 30px;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+      max-width: 400px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .error-box h1 {
+      color: #c0392b;
+      margin-bottom: 10px;
+    }
+
+    .error-box p {
+      margin-bottom: 20px;
+    }
+
+    .error-box a {
+      color: #e67e22;
+      text-decoration: underline;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    .error-box a:hover {
+      text-decoration: none;
+    }
+  </style>
+  <title><%= title || 'Błąd' %></title>
+    <body>
+  <div class="error-box">
+    <h1><%= title || 'Wystąpił błąd' %></h1>
+    <p><%= message || 'Coś poszło nie tak. Spróbuj ponownie.' %></p>
+    <a href="<%= backTo || '/' %>">← Wróć</a>
+  </div>
+
+
+<%- include('partials/footer') %>

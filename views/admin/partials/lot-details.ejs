@@ -1,0 +1,169 @@
+<style>
+    .lot-details-card { background:#f8fbff; border:1px solid #d9e7ff; border-radius:8px; padding:12px; margin-top:8px; }
+    .lot-details-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px; }
+    .lot-details-item { font-size:13px; }
+    .lot-details-item b { display:block; color:#123; margin-bottom:2px; }
+    .lot-details-sectionTitle { margin:10px 0 6px; font-weight:700; color:#003366; }
+    .lot-details-muted { color:#666; }
+    .timeline { margin-top:8px; font-size:12px; line-height:1.4; }
+    .timeline .row { display:flex; gap:8px; align-items:center; }
+    .timeline .key { min-width:220px; color:#555; }
+  </style>
+  
+  <div class="lot-details-card">
+    <div class="lot-details-grid">
+      <div class="lot-details-item">
+        <b>Mongo ID</b>
+        <div><code><%= lot._id %></code></div>
+      </div>
+      <div class="lot-details-item">
+        <b>Номер лоту</b>
+        <div><%= lot.lotNumber || '—' %></div>
+      </div>
+      <div class="lot-details-item">
+        <b>Штрихкод / Баркод</b>
+        <div><%= (computed.barcode || '—') %></div>
+      </div>
+      <div class="lot-details-item">
+        <b>Складська секція</b>
+        <div><%= (computed.warehouseSection || '—') %></div>
+      </div>
+      <div class="lot-details-item">
+        <b>Група</b>
+        <div><%= lot.group %></div>
+      </div>
+      <div class="lot-details-item">
+        <b>Wymiary pudełka</b>
+        <div><%= computed.packageDims || '—' %></div>
+      </div>
+      <div class="lot-details-item">
+        <b>Публікація</b>
+        <div>
+          <% if (lot.isPublished) { %>
+            ✅ Опубліковано
+          <% } else { %>
+            📝 Чернетка
+          <% } %>
+        </div>
+      </div>
+      <div class="lot-details-item">
+        <b>Початок торгів</b>
+        <div><%= lot.startTime ? new Date(lot.startTime).toLocaleString('pl-PL') : '—' %></div>
+      </div>
+      <div class="lot-details-item">
+        <b>Кінець торгів</b>
+        <div><%= lot.endTime ? new Date(lot.endTime).toLocaleString('pl-PL') : '—' %></div>
+      </div>
+      <div class="lot-details-item">
+        <b>Місто складу</b>
+        <div><%= (lot && lot.location && lot.location.city) ? lot.location.city : '—' %></div>
+      </div>
+      <div class="lot-details-item">
+        <b>Початкова ціна</b>
+        <div><%= (typeof lot.startingPrice === 'number') ? (lot.startingPrice + ' zł') : '—' %></div>
+      </div>
+      <div class="lot-details-item">
+        <b>Крок ставки</b>
+        <div><%= (typeof lot.minBidStep === 'number') ? (lot.minBidStep + ' zł') : '—' %></div>
+      </div>
+      <div class="lot-details-item">
+        <b>Поточна/кінцева ціна</b>
+        <div><%= (typeof lot.currentPrice === 'number') ? (lot.currentPrice + ' zł') : '—' %></div>
+      </div>
+    </div>
+  
+    <% if (computed.winner) { %>
+      <div class="lot-details-sectionTitle">🏁 Переможець</div>
+      <div class="lot-details-grid">
+        <div class="lot-details-item">
+          <b>User ID</b>
+          <div><code><%= computed.winner.id %></code></div>
+        </div>
+        <div class="lot-details-item">
+          <b>Ім’я</b>
+          <div><%= computed.winner.name || '—' %></div>
+        </div>
+        <div class="lot-details-item">
+          <b>Email</b>
+          <div><%= computed.winner.email || '—' %></div>
+        </div>
+        <div class="lot-details-item">
+          <b>Телефон</b>
+          <div><%= computed.winner.phone || '—' %></div>
+        </div>
+      </div>
+    <% } %>
+  
+    <% if (lot.deliveryMethod || (lot.deliveryDetails && Object.keys(lot.deliveryDetails).length)) { %>
+      <div class="lot-details-sectionTitle">📦 Отримання</div>
+      <div class="lot-details-grid">
+        <div class="lot-details-item">
+          <b>Метод</b>
+          <div><%= (computed.delivery && computed.delivery.method === 'pickup') ? 'Самовивіз' : 'Доставка курʼєром' %></div>
+        </div>
+        <div class="lot-details-item">
+          <b>Отримувач</b>
+          <div><%= (computed.delivery && computed.delivery.fullName) ? computed.delivery.fullName : '—' %></div>
+        </div>
+        <div class="lot-details-item">
+            <b>Коментарі до доставки</b>
+            <div><%= (computed.delivery && computed.delivery.comments) ? computed.delivery.comments : '—' %></div>
+          </div>
+
+        <% if (computed.delivery && computed.delivery.method !== 'pickup') { %>
+            <div class="lot-details-item">
+              <b>Адреса</b>
+              <div><%= (computed.delivery.address ? computed.delivery.address : '—') %></div>
+            </div>
+          
+            <div class="lot-details-item">
+              <b>Квартира / Апартаменти</b>
+              <div><%= (computed.delivery.apt ? computed.delivery.apt : '—') %></div>
+            </div>
+          
+            <div class="lot-details-item">
+              <b>Код домофону</b>
+              <div><%= (computed.delivery.doorCode ? computed.delivery.doorCode : '—') %></div>
+            </div>
+          
+            <div class="lot-details-item">
+              <b>Поштовий індекс</b>
+              <div><%= (computed.delivery && computed.delivery.postalCode) ? computed.delivery.postalCode : '—' %></div>
+            </div>
+          
+            <div class="lot-details-item">
+              <b>Місто</b>
+              <div><%= (computed.delivery && computed.delivery.city) ? computed.delivery.city : '—' %></div>
+            </div>
+          
+            <div class="lot-details-item">
+              <b>Служба/Тариф</b>
+              <div><%= (computed.delivery && computed.delivery.service) ? computed.delivery.service : '—' %></div>
+            </div>
+          
+            <div class="lot-details-item">
+              <b>Вартість доставки</b>
+              <div><%= (computed.delivery && typeof computed.delivery.price === 'number') ? (computed.delivery.price + ' zł') : '—' %></div>
+            </div>
+          
+            <div class="lot-details-item">
+              <b>Трек-номер</b>
+              <div><%= (computed.delivery && computed.delivery.trackingNumber) ? computed.delivery.trackingNumber : '—' %></div>
+            </div>
+          <% } %>
+
+      </div>
+    <% } %>
+  
+    <% if (computed.timeline && Object.keys(computed.timeline).length) { %>
+      <div class="lot-details-sectionTitle">🕒 Таймлайн по секціях</div>
+      <div class="timeline">
+        <% Object.keys(computed.timeline).sort().forEach(function(k){ %>
+          <div class="row">
+            <div class="key"><code><%= k %></code></div>
+            <div class="val"><%= new Date(computed.timeline[k]).toLocaleString('pl-PL') %></div>
+          </div>
+        <% }) %>
+      </div>
+    <% } %>
+  </div>

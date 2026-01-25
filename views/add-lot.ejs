@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <title>Dodaj Licytację | BidLis</title>
+  <style>
+   body {
+  margin: 0;
+  padding: 0;
+  font-family: Arial, sans-serif;
+  background: url('/img/3banner.jpg') repeat;
+  background-size: 370px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+
+
+    .form-box {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 30px;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+      max-width: 500px;
+      width: 100%;
+    }
+
+    h2 {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 12px;
+      margin-bottom: 15px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+    }
+
+    button {
+      background-color: #e67e22;
+      color: white;
+      font-weight: bold;
+      border: none;
+      padding: 12px;
+      width: 100%;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .error {
+      color: red;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="form-box">
+    <h2>Dodaj Licytację</h2>
+    <% if (error) { %>
+      <div class="error"><%= error %></div>
+    <% } %>
+    <form method="POST" action="/admin/add-lot">
+      <input type="text" name="title" placeholder="Tytuł" required />
+      <textarea name="description" placeholder="Opis" required></textarea>
+      <input type="number" name="startingPrice" placeholder="Cena początkowa" step="0.01" required />
+      <input type="number" name="bidStep" placeholder="Minimalny krok" step="0.01" required />
+      <input type="datetime-local" name="endTime" placeholder="Czas zakończenia" required />
+
+    
+      <button type="submit">Dodaj</button>
+    </form>
+  </div>
+  <!-- Кнопка "вгору" -->
+<button id="scrollToTopBtn" title="Do góry">↑</button>
+
+<style>
+  select {
+    width: 100%;
+    padding: 10px;
+    font-size: 16px;
+    margin-bottom: 15px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    background-color: white;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+  }
+
+  label {
+    font-weight: 600;
+    margin-bottom: 6px;
+    display: block;
+  }
+</style>
+
+
+<!-- Скрипт -->
+<script>
+  window.onscroll = function() {
+    const btn = document.getElementById("scrollToTopBtn");
+    if (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300) {
+      btn.style.display = "block";
+    } else {
+      btn.style.display = "none";
+    }
+  };
+
+  document.getElementById("scrollToTopBtn").addEventListener("click", function() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+</script>
+<script>
+  /*
+    Keyboard-safe focus:
+    - Не дає сторінці «скакати».
+    - На мобільних піднімає активне поле саме над клавіатурою (мінімальною прокруткою).
+    - На десктопі — нічого не робить.
+  */
+  (function () {
+    const vv = window.visualViewport;
+    const isMobileUA = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent);
+    if (!vv || !isMobileUA) return;
+  
+    const HEADER_SELECTORS = ['[data-header]', '.site-header', '.header', '.main-header'];
+    const findHeader = () => {
+      for (const sel of HEADER_SELECTORS) {
+        const el = document.querySelector(sel);
+        if (el) return el;
+      }
+      return null;
+    };
+  
+    const isEditable = (el) => el && (
+      el.tagName === 'INPUT' ||
+      el.tagName === 'TEXTAREA' ||
+      el.tagName === 'SELECT' ||
+      el.isContentEditable
+    );
+  
+    // Найближчий скрол-контейнер (або window)
+    function getScrollContainer(el) {
+      let cur = el && el.parentElement;
+      while (cur && cur !== document.body) {
+        const cs = getComputedStyle(cur);
+        const oy = cs.overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && cur.scrollHeight > cur.clientHeight) return cur;
+        cur = cur.parentElement;
+      }
+      return window;
+    }
+  
+    function getHeaderBottom() {
+      const h = findHeader();
+      if (!h) return 0;
+      const r = h.getBoundingClientRect();
+      // Якщо header sticky/fixed зверху — беремо його нижній край як safe-top
+      return Math.max(0, r.bottom);
+    }
+  
+    // Додаємо динамічний нижній відступ, щоб був куди прокрутити контент поверх клавіатури
+    function setBottomPadding(px) {
+      // Тримаємо просто на body: мінімально інвазивно
+      document.body.style.paddingBottom = px > 0 ? (px + 8) + 'px' : '';
+    }
+  
+    let active = null;
+    let scroller = window;
+    let rafId = 0;
+  
+    function ensureVisible() {
+      if (!active) return;
+  
+      const rect = active.getBoundingClientRect();
+      const safeTop = getHeaderBottom() + 8;       // запас під хедер
+      const safeBottom = vv.height - 12;           // трохи відступу від низу
+  
+      // Висота клавіатури ≈ (вікно - видима висота - офсет)
+      const kbHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setBottomPadding(kbHeight);
+  
+      // Мінімальний дельта-скролл
+      let delta = 0;
+      if (rect.bottom > safeBottom) {
+        delta = rect.bottom - safeBottom;          // інпут «під» клавіатурою — прокрутити вниз
+      } else if (rect.top < safeTop) {
+        delta = rect.top - safeTop;                // інпут «під хедером» — прокрутити вгору (негатив)
+      } else {
+        delta = 0;                                 // вже в безпечній зоні
+      }
+      if (!delta) return;
+  
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        if (scroller === window) {
+          window.scrollBy({ top: delta, left: 0, behavior: 'auto' }); // коротко і без «стрибка вгору»
+        } else {
+          scroller.scrollTop += delta;
+        }
+      });
+    }
+  
+    // Події
+    document.addEventListener('focusin', (e) => {
+      if (!isEditable(e.target)) return;
+      active = e.target;
+      scroller = getScrollContainer(active);
+      // Дамо браузеру відкрити клавіатуру та перелайаутитись
+      setTimeout(ensureVisible, 0);
+    }, { passive: true });
+  
+    document.addEventListener('focusout', (e) => {
+      if (e.target === active) {
+        active = null;
+        // Після втрати фокусу прибираємо додатковий відступ
+        setTimeout(() => setBottomPadding(0), 50);
+      }
+    }, { passive: true });
+  
+    // Коли клавіатура змінює розміри/положення — перевіряємо ще раз
+    vv.addEventListener('resize', () => { setTimeout(ensureVisible, 0); });
+    vv.addEventListener('scroll',  () => { setTimeout(ensureVisible, 0); });
+  
+  })();
+  </script>
+</body>
+</html>

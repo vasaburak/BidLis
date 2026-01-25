@@ -1,0 +1,52 @@
+<%- include('../partials/header') %>
+
+<div class="admin-bid-settings">
+  <h2 class="title">Ustawienia licytacji</h2>
+
+  <form method="POST" action="/admin/bidding-settings" class="settings-form">
+    <label class="row">
+      <input type="checkbox" name="requirePaymentMethodForBids" <%= s.requirePaymentMethodForBids ? 'checked' : '' %> />
+      Blokuj licytacje, jeśli nie dodano metody płatności
+    </label>
+
+    <label class="row">
+      <input type="checkbox" name="requireSufficientBalanceForBids" <%= s.requireSufficientBalanceForBids ? 'checked' : '' %> />
+      Blokuj licytacje, jeśli saldo poniżej <%= s.minBalanceForBids %> zł
+    </label>
+
+    <button class="btn-save" type="submit">Zapisz</button>
+  </form>
+</div>
+
+<style>
+  /* Тільки цей блок сторінки */
+  .admin-bid-settings {
+    max-width: 560px;
+    margin: 20px auto;
+    color: #1a1a1a;             /* ← темний текст для усього блока */
+  }
+  .admin-bid-settings .title {
+    margin: 20px 0;
+    color: #003366;             /* заголовок синій (читабельний) */
+  }
+  .admin-bid-settings .settings-form {
+    display: grid;
+    gap: 14px;
+    background: #ffffff;        /* білий фон під текст */
+    border: 1px solid #e5e7eb;  /* легка рамка */
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .admin-bid-settings .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #1f2937;             /* темно-сірий для рядків */
+  }
+  /* (опційно) колір «галочки» у чекбоксах у підтримуваних браузерах */
+  .admin-bid-settings input[type="checkbox"] {
+    accent-color: #F57600;
+  }
+</style>
+
+<%- include('../partials/footer') %>

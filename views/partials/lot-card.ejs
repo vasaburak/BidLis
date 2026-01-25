@@ -1,0 +1,170 @@
+
+<div class="lot-card" data-lot-id="<%= lot._id %>" onclick="handleCardClick(event, '<%= lot._id %>')">
+   <p style="font-size: 11px; color: #666;  position: relative;
+    text-align: center;">№: <%= lot.lotNumber %></p>
+    
+   <% if (user && lot.bids && lot.bids.some(bid => bid.user && bid.user._id && String(bid.user._id) === String(user._id))) { %>
+    <% const lastBid = lot.bids[lot.bids.length - 1]; %>
+    <% const isWinning = String(lastBid.user._id) === String(user._id); %>
+    <div class="winner-bidstatus <%= isWinning ? 'winner-cardgreen' : 'winner-cardred' %>">
+        <%= isWinning ? '✅ Wygrałeś' : '❌ Przegrany (Outbid)' %>
+    </div>
+<% } %>
+
+
+    <div class="lot-image-slider">
+      <button class="slider-btn prev" onclick="prevImage('<%= lot._id %>')">&#10094;</button>
+      <img src="<%= lot.images[0] %>" id="slider-image-<%= lot._id %>" data-index="0" />
+      <button class="slider-btn next" onclick="nextImage('<%= lot._id %>')">&#10095;</button>
+    </div>
+  
+    <div class="fav-wrapper">
+      <button
+        class="fav-buttonn <%= user && user.favorites && user.favorites.some(f => f.toString() === lot._id.toString()) ? 'active' : '' %>"
+        onclick="toggleFavorite('<%= lot._id %>', this)">
+        ♥
+      </button>
+    </div>
+
+    <h3 class="lot-title"><%= lot.title %></h3>
+
+    <!-- 1) Актуальна ставка -->
+    <div class="lot-row">
+      <span class="lot-icon" aria-hidden="true">
+        <!-- молоток -->
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="#111">
+          <path d="M2 21l6.2-6.2 1.4 1.4L3.4 22.4 2 21zm8.6-8.6l-1.4-1.4 4.6-4.6 1.4 1.4-4.6 4.6zm7.9-5.1l-3.3-3.3c-.2-.2-.5-.2-.7 0l-1.7 1.7c-.2.2-.2.5 0 .7l3.3 3.3c.2.2.5.2.7 0l1.7-1.7c.2-.2.2-.5 0-.7z"/>
+        </svg>
+      </span>
+      <span class="lot-label">Aktualna stawka:</span>
+      <span class="lot-value lot-value--current" id="price-<%= lot._id %>">
+        <%= lot.currentPrice %> zł
+      </span>
+    </div>
+    
+    <!-- 2) Ціна роздрібна -->
+    <div class="lot-row">
+      <span class="lot-icon" aria-hidden="true">
+        <!-- бірка -->
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="#111">
+          <path d="M21 10.3L13.7 3H5v8.7l7.3 7.3c.4.4 1 .7 1.6.7s1.2-.3 1.6-.7l4.9-4.9c.9-.9.9-2.3 0-3.1zM7 7a2 2 0 110-4 2 2 0 010 4z"/>
+        </svg>
+      </span>
+      <span class="lot-label">Cena sklepowa:</span>
+      <span class="lot-value"><span class="price-valueem"><%= lot.retailPrice ? lot.retailPrice + ' zł' : 'brak' %></span></span>
+    </div>
+    
+    <!-- 3) Таймер -->
+    <div class="lot-row lot-row--timer"
+    data-endtime="<%= lot.endTime ? new Date(lot.endTime).toISOString() : '' %>"
+    id="lot-<%= lot._id %>">
+      <span class="lot-icon" aria-hidden="true">
+        <!-- годинник -->
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="#111">
+          <path d="M12 1a1 1 0 110 2 9 9 0 109 9 1 1 0 112 0 11 11 0 11-11-11zm1 5a1 1 0 10-2 0v6a1 1 0 00.47.85l4 2.5a1 1 0 101.06-1.7L13 12.7V6z"/>
+        </svg>
+      </span>
+      <span class="lot-label">Pozostało:</span>
+      <span class="lot-timer-text">...</span>
+    </div>
+
+    <div style="text-align: center;">
+  
+      
+  
+      <div style="display: flex; justify-content: center;">
+        <button onclick="window.location.href='/lots/<%= lot._id %>'" class="bid-button">
+            Przejdź
+        </button>
+    </div>
+    
+    <style>
+    .bid-button {
+        width: 87%;
+        background: white;
+        color: #000000;
+        padding: 0;
+        font-weight: bold;
+        border: 2px solid #ff6600;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 14px;
+        height: 34px;
+        display: flex;
+        align-items: center;       /* по вертикалі */
+        justify-content: center;   /* по горизонталі */
+        transition: all 0.3s ease;
+    }
+    
+    .bid-button:hover {
+        background-color: #ff6600;
+        color: #000000; /* текст залишається чорним */
+        transform: scale(1.05);
+    }
+    
+    .bid-button:focus {
+        outline: none;
+        background-color: white;
+    }
+    </style>
+
+      
+      </form>
+      </div>
+  </div>
+  
+  <script>
+    (function(){
+      function clampMultiline(selector, lines){
+        document.querySelectorAll(selector).forEach(function(el){
+          // зберігаємо/відновлюємо повний текст
+          var full = el.dataset.fulltext || el.textContent;
+          el.dataset.fulltext = full;
+          el.textContent = full;
+    
+          var cs = getComputedStyle(el);
+          var lineHeight = parseFloat(cs.lineHeight) || 20;
+          var maxHeight = lineHeight * lines + 1; // невеличкий запас
+    
+          if (el.scrollHeight <= maxHeight) return;
+    
+          // обрізаємо ПО СЛОВАХ і додаємо …
+          var words = full.trim().split(/\s+/);
+          if (!words.length) return;
+    
+          // швидкий грубий обріз (щоб не деренчало)
+          el.textContent = words.join(' ');
+          while (words.length && el.scrollHeight > maxHeight){
+            words.pop();
+            el.textContent = words.join(' ') + '…';
+          }
+        });
+      }
+    
+      function clampAllTitles(){
+        // супер‑картки на головній
+        clampMultiline('.rvx-super-name a', 2);
+        // картки у категоріях
+        clampMultiline('.lot-title', 2);
+      }
+    
+      document.addEventListener('DOMContentLoaded', clampAllTitles);
+      window.addEventListener('resize', clampAllTitles);
+    
+      // якщо у тебе є AJAX‑фільтрація/перемальовування списку — викликай після неї:
+      window.clampLotTitles = clampAllTitles;
+    })();
+    </script>
+
+  <script>
+    function handleCardClick(e, lotId) {
+      const tag = e.target.tagName.toLowerCase();
+      if (tag === 'button' || tag === 'input' || tag === 'label' || e.target.closest('form')) {
+        return; // Не відкривати, якщо це форма або кнопка
+      }
+      window.location.href = '/lots/' + lotId;
+    }
+  </script>
+
+  
+ 

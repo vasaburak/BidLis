@@ -1,0 +1,136 @@
+<%- include('../partials/header') %>
+
+<style>
+    @media (min-width: 769px) {
+body {
+  margin: 5px;
+  padding-top: 58px;
+  background-size: 370px;
+  font-family: 'Arial', sans-serif;
+  color: #ffffff;
+  overflow-x: hidden;
+}
+  }
+  .success-container {
+    max-width: 700px;
+    margin: 60px auto;
+    background: #ffffff;
+    padding: 40px;
+    border-radius: 18px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+    font-family: 'Segoe UI', sans-serif;
+    text-align: center;
+    position: relative;
+  }
+
+  .success-container h1 {
+    font-size: 32px;
+    color: #008800;
+    margin-bottom: 20px;
+  }
+
+  .success-container p {
+    font-size: 18px;
+    color: #333;
+    margin-bottom: 25px;
+  }
+
+  .success-emoji {
+    font-size: 60px;
+    margin-bottom: 20px;
+    animation: pop 0.4s ease-in-out;
+  }
+
+  .back-btn {
+    display: inline-block;
+    margin-top: 30px;
+    padding: 14px 28px;
+    background-color: #003366;
+    color: white;
+    font-size: 16px;
+    text-decoration: none;
+    border-radius: 8px;
+    transition: background 0.3s;
+  }
+
+  .back-btn:hover {
+    background-color: #001f4d;
+  }
+
+  .steps-box {
+    text-align: left;
+    margin-top: 30px;
+    background: #f8f8f8;
+    border-left: 5px solid #F57600;
+    padding: 20px;
+    border-radius: 10px;
+  }
+
+  .steps-box h3 {
+    margin-bottom: 12px;
+    color: #333;
+    font-size: 20px;
+  }
+
+  .steps-box ul {
+    list-style: none;
+    padding: 0;
+  }
+
+  .steps-box li {
+    margin-bottom: 10px;
+    font-size: 16px;
+    color: #444;
+  }
+
+  .steps-box li::before {
+    content: "✔️";
+    margin-right: 8px;
+    color: #28a745;
+  }
+</style>
+
+<main>
+<div class="success-container">
+  <div class="success-emoji">🎉</div>
+  <h1>Dziękujemy za płatność!</h1>
+  <p>Twoja płatność została przyjęta. Czekamy na jej potwierdzenie przez administratora.</p>
+
+  <div class="steps-box">
+    <h3>Co dalej?</h3>
+    <ul>
+      <li>Administrator potwierdzi Twoją płatność.</li>
+      <li>
+        Jeśli wybrałeś <strong>dostawę</strong> – otrzymasz numer przesyłki.
+      </li>
+      <li>
+        Jeśli wybrałeś <strong>odbiór osobisty</strong> – dostaniesz SMS, gdy zamówienie będzie gotowe.
+      </li>
+      <li>Możesz śledzić status zamówienia w zakładce <a href="/my-wins">Moje wygrane</a>.</li>
+    </ul>
+  </div>
+
+  <a class="back-btn" href="/my-wins">Przejdź do moich wygranych</a>
+</div>
+</main>
+
+
+
+
+<style>
+  html, body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+main {
+  flex: 1;
+}
+footer {
+  background: #003366;
+  color: white;
+  padding: 20px;
+  text-align: center;
+}
+</style>
+<%- include('../partials/footer') %>

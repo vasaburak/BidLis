@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <title>Edytuj licytację</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f2f5;
+      margin: 0;
+      padding: 40px;
+    }
+    .form-container {
+      max-width: 700px;
+      margin: auto;
+      background: #fff;
+      padding: 30px 40px;
+      border-radius: 10px;
+      box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+    }
+    h2 {
+      text-align: center;
+      margin-bottom: 25px;
+      color: #333;
+    }
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: bold;
+      color: #444;
+    }
+    input[type="text"],
+    input[type="number"],
+    textarea,
+    select {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 20px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 16px;
+    }
+    textarea {
+      resize: vertical;
+    }
+    input[type="checkbox"] {
+      margin-right: 8px;
+    }
+    .checkbox-group {
+      margin-bottom: 20px;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      background-color: #2ecc71;
+      color: #fff;
+      font-size: 16px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #27ae60;
+    }
+    .error {
+      color: red;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="form-container">
+    <h2>Edytuj licytację</h2>
+
+    <% if (error) { %>
+      <p class="error"><%= error %></p>
+    <% } %>
+
+    <form action="/admin/edit-lot/<%= lot._id %>" method="POST">
+      <label>Tytuł</label>
+      <input type="text" name="title" value="<%= lot.title %>" required>
+
+      <label>Kategoria</label>
+      <select name="category" required>
+        <option value="Elektronika" <%= lot.category === "Elektronika" ? "selected" : "" %>>Elektronika</option>
+        <option value="Dla dzieci" <%= lot.category === "Dla dzieci" ? "selected" : "" %>>Dla dzieci</option>
+        <option value="Dom i kuchnia" <%= lot.category === "Dom i kuchnia" ? "selected" : "" %>>Dom i kuchnia</option>
+        <option value="Zwierzęta" <%= lot.category === "Zwierzęta" ? "selected" : "" %>>Zwierzęta</option>
+        <option value="Sport" <%= lot.category === "Sport" ? "selected" : "" %>>Sport</option>
+        <option value="Motoryzacja" <%= lot.category === "Motoryzacja" ? "selected" : "" %>>Motoryzacja</option>
+        <option value="Inne" <%= lot.category === "Inne" ? "selected" : "" %>>Inne</option>
+      </select>
+
+      <label>Stan</label>
+      <select name="condition" required>
+        <option value="Jak nowy" <%= lot.condition === "Jak nowy" ? "selected" : "" %>>Jak nowy</option>
+        <option value="Nowy" <%= lot.condition === "Nowy" ? "selected" : "" %>>Nowy</option>
+        <option value="Używany" <%= lot.condition === "Używany" ? "selected" : "" %>>Używany</option>
+        <option value="Z uszkodzeniami" <%= lot.condition === "Z uszkodzeniami" ? "selected" : "" %>>Z uszkodzeniami</option>
+        <option value="Super stan" <%= lot.condition === "Super stan" ? "selected" : "" %>>Super stan</option>
+      </select>
+
+      <label>Grupa specjalna</label>
+<select name="group">
+  <option value="none" <%= lot.group === 'none' ? 'selected' : '' %>>Zwykła aukcja</option>
+  <option value="super" <%= lot.group === 'super' ? 'selected' : '' %>>Super aukcja</option>
+  <option value="daily" <%= lot.group === 'daily' ? 'selected' : '' %>>Licytacja dnia</option>
+  <option value="premium" <%= lot.group === 'premium' ? 'selected' : '' %>>Premium aukcja</option>
+</select>
+
+      <label>Cena startowa (zł)</label>
+      <input type="number" name="startPrice" value="<%= lot.startPrice %>" required>
+
+      <label>Krok minimalny (zł)</label>
+      <input type="number" name="minBidStep" value="<%= lot.minBidStep %>" required>
+
+      <label>Miasto</label>
+      <input type="text" name="location.city" value="<%= lot.location?.city || '' %>" required>
+
+      <label>Opis skrócony</label>
+      <textarea name="shortDescription" rows="2"><%= lot.shortDescription %></textarea>
+
+      <label>Opis pełny</label>
+      <textarea name="fullDescription" rows="4"><%= lot.fullDescription %></textarea>
+      <label>Data rozpoczęcia licytacji</label>
+      <input type="datetime-local" name="startTime" 
+        value="<%= lot.startTime ? new Date(lot.startTime).toISOString().slice(0, 16) : '' %>" required>
+      
+      <label>Data zakończenia licytacji</label>
+      <input type="datetime-local" name="endTime" 
+        value="<%= lot.endTime ? new Date(lot.endTime).toISOString().slice(0, 16) : '' %>" required>
+        
+      <div class="checkbox-group">
+        <label>
+            <input type="checkbox" name="location.pickup" <%= lot.location && lot.location.pickup ? 'checked' : '' %>>
+            <input type="checkbox" name="location.delivery" <%= lot.location && lot.location.delivery ? 'checked' : '' %>>
+        </label>
+      </div>
+      <button type="submit">Zapisz zmiany</button>
+      <div style="display: flex; gap: 10px; margin-top: 15px;">
+        <form action="/admin/restore-lot/<%= lot._id %>" method="POST" style="flex: 1;">
+          <button type="submit" style="background: #3498db;">Wznów licytację</button>
+        </form>
+      
+        
+      </div>
+
+    </form>
+  </div>
+</body>
+</html>

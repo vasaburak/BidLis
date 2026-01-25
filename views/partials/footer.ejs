@@ -1,0 +1,274 @@
+
+<footer class="site-footer">
+  <div class="footer-top">
+    <div class="footer-section">
+      <img src="/img/logo.png" alt="BidLis Logo" class="footer-logo">
+      <p class="footer-description">
+        Sprzedawcą wszystkich ofert jest BidLis sp. z o.o. Towary mogą być w różnych stanach:
+        nowe, „jak nowy” (zwrot konsumencki), powystawowe, z uszkodzonym lub otwartym opakowaniem,
+        używane, uszkodzone lub niesprawne („sprzedaż w stanie istniejącym”). Szczegóły stanu i ewentualnych wad
+        podajemy w opisie oferty; zdjęcia mogą być poglądowe. Zasady i ograniczenia odpowiedzialności w Regulaminie.
+      </p>
+
+        </div>
+
+    <div class="footer-section">
+      <h4>Kontakt</h4>
+      <p>Email: kontakt@bidlis.pl</p>
+      <p><a href="tel:+48123456789">Telefon: +48 12 345 67 89</a></p>
+      <p>Adres: Warszawa, Polska</p>
+    </div>
+
+    <div class="footer-section">
+      <h4>Informacje</h4>
+      <ul>
+        <li><a href="/regulamin">Regulamin</a></li>
+        <li><a href="/polityka-prywatnosci">Polityka prywatności</a></li>
+        <li><a href="/zwroty">Zwroty i reklamacje</a></li>
+        <li><a href="/cookies">Pliki cookie</a></li>
+        <li><a href="/faq">FAQ</a></li>
+      </ul>
+    </div>
+
+    <div class="footer-section">
+      <h4>Akceptowane płatności</h4>
+        <div class="payments">
+          <img src="/img/payments/visa.png" alt="Visa" width="40" height="34">
+          <img src="/img/payments/mastercard.png" alt="MasterCard" width="40" height="34">
+          <img src="/img/payments/paypal.png" alt="PayPal" width="40" height="34">
+          <img src="/img/payments/blik.png" alt="Blik" width="40" height="34">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-bottom">
+    <p>&copy; <%= new Date().getFullYear() %> BidLis.pl – Wszystkie prawa zastrzeżone</p>
+  </div>
+</footer>
+
+<style>
+
+  /* Колонковий макет всієї сторінки */
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+
+  /* Футер завжди притиснутий до низу */
+  .site-footer {
+    margin-top: auto;
+  }
+</style>
+<!-- CSS -->
+<style>
+    @media (min-width: 769px) {
+  .site-footer {
+    background: #003366;
+    color: #fff;
+    padding: 40px 20px 20px;
+    font-family: 'Segoe UI', sans-serif;
+  }
+  .footer-section p.footer-phone {
+  color: #FFA500;
+  font-weight: bold;
+}
+
+  .footer-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 30px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .footer-section {
+    flex: 1 1 200px;
+  }
+
+  .footer-logo {
+    height: 50px;
+    margin-bottom: 10px;
+  }
+
+  .footer-description {
+    font-size: 14px;
+    color: #ccc;
+  }
+
+  .footer-section h4 {
+    font-size: 16px;
+    margin-bottom: 10px;
+    color: #fff;
+  }
+
+  .footer-section ul {
+    list-style: none;
+    padding: 0;
+  }
+
+  .footer-section ul li {
+    margin: 6px 0;
+  }
+
+  .footer-section ul li a {
+    color: #ccc;
+    text-decoration: none;
+    font-size: 14px;
+  }
+
+  .footer-section ul li a:hover {
+    color: #fff;
+  }
+
+  .payment-icons img {
+    height: 26px;
+    margin-right: 10px;
+    margin-top: 8px;
+    filter: brightness(0) invert(1);
+  }
+
+  .footer-bottom {
+    text-align: center;
+    font-size: 13px;
+    margin-top: 30px;
+    color: #aaa;
+    border-top: 1px solid #224466;
+    padding-top: 15px;
+  }
+    }
+    /* Застосовується до всіх номерів з tel: */
+a[href^="tel:"] {
+  color: #FFA500 !important; /* помаранчевий */
+  font-weight: bold;
+  text-decoration: none;
+}
+
+a[href^="tel:"]:hover {
+  color: #ffffff !important;
+}
+</style>
+
+<style>
+  @media (max-width: 768px) {
+    .site-footer {
+    background: #003366;
+    color: #fff;
+    padding: 40px 20px 20px;
+    font-family: 'Segoe UI', sans-serif;
+  }
+/* Застосовується до всіх номерів з tel: */
+a[href^="tel:"] {
+  color: #FFA500 !important; /* помаранчевий */
+  font-weight: bold;
+  text-decoration: none;
+}
+
+a[href^="tel:"]:hover {
+  color: #ffffff !important;
+}
+
+  .footer-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 30px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .footer-section {
+    flex: 1 1 200px;
+  }
+
+  .footer-logo {
+    height: 50px;
+    margin-bottom: 10px;
+  }
+
+  .footer-description {
+    font-size: 14px;
+    color: #ccc;
+  }
+
+  .footer-section h4 {
+    font-size: 16px;
+    margin-bottom: 10px;
+    color: #fff;
+  }
+
+  .footer-section ul {
+    list-style: none;
+    padding: 0;
+  }
+
+  .footer-section ul li {
+    margin: 6px 0;
+  }
+
+  .footer-section ul li a {
+    color: #ccc;
+    text-decoration: none;
+    font-size: 14px;
+  }
+
+  .footer-section ul li a:hover {
+    color: #fff;
+  }
+
+  .payment-icons img {
+    height: 26px;
+    margin-right: 10px;
+    margin-top: 8px;
+    filter: brightness(0) invert(1);
+  }
+
+  .footer-bottom {
+    text-align: center;
+    font-size: 13px;
+    margin-top: 30px;
+    color: #aaa;
+    border-top: 1px solid #224466;
+    padding-top: 15px;
+  }
+    }
+</style>
+<script>
+    // Заборонити автоматичне прокручування при фокусі на інпуті
+    document.querySelectorAll('input, textarea').forEach((el) => {
+      el.addEventListener('focus', (e) => {
+        setTimeout(() => {
+          window.scrollTo(0, 0);
+        }, 100);
+      });
+    });
+  </script>
+  <script>
+    // Safari 100vh fix
+    document.documentElement.style.setProperty('--vh', `${window.innerHeight * 0.01}px`);
+    window.addEventListener('resize', () => {
+      document.documentElement.style.setProperty('--vh', `${window.innerHeight * 0.01}px`);
+    });
+  </script>
+  
+  <style>
+    .search-row-mobile {
+      height: calc(var(--vh, 1vh) * 10); /* 10vh наприклад */
+    }
+  </style>
+  <!-- Start of LiveChat (www.livechat.com) code -->
+<script>
+  window.__lc = window.__lc || {};
+  window.__lc.license = 19205334;
+  window.__lc.integration_name = "manual_onboarding";
+  window.__lc.product_name = "livechat";
+  ;(function(n,t,c){function i(n){return e._h?e._h.apply(null,n):e._q.push(n)}var e={_q:[],_h:null,_v:"2.0",on:function(){i(["on",c.call(arguments)])},once:function(){i(["once",c.call(arguments)])},off:function(){i(["off",c.call(arguments)])},get:function(){if(!e._h)throw new Error("[LiveChatWidget] You can't use getters before load.");return i(["get",c.call(arguments)])},call:function(){i(["call",c.call(arguments)])},init:function(){var n=t.createElement("script");n.async=!0,n.type="text/javascript",n.src="https://cdn.livechatinc.com/tracking.js",t.head.appendChild(n)}};!n.__lc.asyncInit&&e.init(),n.LiveChatWidget=n.LiveChatWidget||e}(window,document,[].slice))
+</script>
+<noscript><a href="https://www.livechat.com/chat-with/19205334/" rel="nofollow">Chat with us</a>, powered by <a href="https://www.livechat.com/?welcome" rel="noopener nofollow" target="_blank">LiveChat</a></noscript>
+<!-- End of LiveChat code -->
+
+</body>
+</html>

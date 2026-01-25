@@ -1,0 +1,246 @@
+<%- include('../partials/header') %>
+
+<style>
+  .payment-summary {
+    max-width: 800px;
+    margin: 40px auto;
+    padding: 30px;
+    background-color: #fff;
+    border-radius: 12px;
+    box-shadow: 0 0 15px rgba(0,0,0,0.05);
+    font-family: 'Segoe UI', sans-serif;
+    color: #333;
+  }
+
+  .payment-summary h2 {
+    text-align: center;
+    color: #003366;
+    margin-bottom: 30px;
+  }
+
+  .lot-item {
+    border-bottom: 1px solid #ddd;
+    padding: 10px 0;
+  }
+
+  .lot-item strong {
+    display: inline-block;
+    min-width: 140px;
+  }
+
+  .totals {
+    margin-top: 30px;
+    font-size: 16px;
+  }
+
+  .totals p {
+    margin: 6px 0;
+  }
+
+  .totals p strong {
+    min-width: 180px;
+    display: inline-block;
+  }
+
+  .total-amount {
+    font-size: 20px;
+    color: #007b00;
+    font-weight: bold;
+    margin-top: 20px;
+    text-align: center;
+  }
+
+  .confirm-button {
+    display: block;
+    width: 100%;
+    max-width: 300px;
+    margin: 30px auto 0;
+    padding: 14px 0;
+    background-color: #f57600;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+  }
+
+  .confirm-button:hover {
+    background-color: #d45d00;
+  }
+
+  .debt-warning {
+    color: #cc0000;
+    font-weight: bold;
+    margin-top: 10px;
+  }
+  .payment-select {
+  margin: 20px 0;
+}
+
+.payment-select label {
+  display: block;
+  font-weight: bold;
+  margin-bottom: 5px;
+  color: #333;
+}
+
+.payment-select select {
+  width: 100%;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  font-size: 16px;
+  background-color: #fff;
+  transition: border-color 0.3s;
+}
+
+.payment-select select:focus {
+  border-color: #f68b1f;
+  outline: none;
+}
+</style>
+<style>
+  .payment-summary {
+    max-width: 800px;
+    width: 90%;
+    margin: 40px auto;
+    padding: 30px;
+    background-color: #fff;
+    border-radius: 12px;
+    box-shadow: 0 0 15px rgba(0,0,0,0.05);
+    font-family: 'Segoe UI', sans-serif;
+    color: #333;
+  }
+
+  @media (max-width: 600px) {
+    .payment-summary {
+      padding: 20px;
+      margin: 80px 10px 30px 10px; /* Відступ зверху для мобілок */
+    }
+  }
+</style>
+
+<div class="payment-summary">
+  <h2>🧾 Podsumowanie zamówienia</h2>
+
+  <% lots.forEach(lot => { %>
+    <div class="lot-item">
+      <p><strong>Tytuł:</strong> <%= lot.title %></p>
+      <p><strong>Numer licytacji:</strong> <%= lot.lotNumber %></p>
+      <p><strong>Zwycięzca:</strong> <%= user.name %></p>
+      <p><strong>Data zakończenia:</strong> <%= new Date(lot.endTime).toLocaleString() %></p>
+      <p><strong>Cena:</strong> <%= lot.currentPrice %> zł</p>
+    </div>
+  <% }) %>
+
+  <div class="totals">
+    <p><strong>Dostawa:</strong>
+      <% if (deliveryMethod === 'pickup') { %>
+        0 zł (Odbiór osobisty)
+      <% } else { %>
+        <%= delivery.price %> zł (Kurier: <%= delivery.service || 'nieznany' %>)
+      <% } %>
+    </p>
+     <p><strong>Komisja (15%):</strong> <%= commissionTotal %> zł</p>
+     <p><strong>Opłata serwisowa:</strong> <%= serviceFee %> zł</p>
+     <% 
+     // Надійно рахуємо суму боргу з того, що вже є
+     const list = Array.isArray(debts) ? debts : [];
+     const computedDebtTotal = (typeof debtTotal !== 'undefined' && debtTotal !== null)
+       ? Number(debtTotal)
+       : list.reduce((s, d) => s + Number(d?.amount ?? d?.penalty ?? 0), 0);
+   %>
+   
+   <% if (computedDebtTotal > 0) { %>
+     <div style="background: #fff0f0; border-left: 6px solid #f00; padding: 15px; margin: 20px 0; border-radius: 10px;">
+       <p style="margin: 0; font-size: 17px; color: #b30000;">
+         ⚠️ <strong>Masz nieopłacone zadłużenie:</strong> <%= computedDebtTotal.toFixed(2) %> zł
+       </p>
+       <p style="margin: 5px 0 10px; color: #444;">Ta kwota zostanie doliczona do bieżącego zamówienia.</p>
+   
+       <button onclick="toggleDebtDetailsGroup()" id="toggleDebtBtn" style="padding: 6px 12px; background: #f68b1f; border: none; border-radius: 5px; color: white; cursor: pointer;">
+         🔽 Pokaż szczegóły zadłużenia
+       </button>
+   
+       <div id="debtDetailsGroup" style="display: none; margin-top: 15px; background: #ffeaea; padding: 10px 15px; border-radius: 8px;">
+         <ul style="margin: 0; padding-left: 20px; list-style-type: '📌 ';">
+           <% list.forEach(d => { 
+                const title = d?.title || d?.lotId?.title || "Brak opisu";
+                const amount = Number(d?.amount ?? d?.penalty ?? 0);
+                const when   = d?.endTime || d?.lotId?.endTime || d?.lot?.endTime;
+                const whenStr = when 
+                  ? new Date(when).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' })
+                  : '–';
+           %>
+             <li style="margin-bottom: 15px;">
+               <strong><%= title %></strong><br>
+               💰 Kwota: <%= amount.toFixed(2) %> zł<br>
+               🏆 Data wygranej: <%= whenStr %>
+             </li>
+           <% }); %>
+         </ul>
+       </div>
+     </div>
+   
+     <script>
+       function toggleDebtDetailsGroup() {
+         var box = document.getElementById('debtDetailsGroup');
+         var btn = document.getElementById('toggleDebtBtn');
+         var isHidden = box.style.display === 'none' || !box.style.display;
+         box.style.display = isHidden ? 'block' : 'none';
+         btn.textContent = (isHidden ? '🔼 Ukryj szczegóły zadłużenia' : '🔽 Pokaż szczegóły zadłużenia');
+       }
+     </script>
+   <% } %>
+   
+   <div class="total-amount">Do zapłaty: <%= finalAmount %> zł ✅</div>
+  </div>
+
+  <form action="/payment-confirmation" method="POST">
+    <div class="payment-select">
+      <label for="paymentMethod">
+        <span class="emoji">💳</span> Wybierz metodę płatności:
+      </label>
+      <select name="paymentMethod" id="paymentMethod" required>
+        <option value="">-- Wybierz --</option>
+        <option value="blik">BLIK</option>
+        <option value="card">Karta płatnicza</option>
+        <option value="paypal">PayPal</option>
+      </select>
+    </div>
+    <% lots.forEach(lot => { %>
+      <input type="hidden" name="selectedLots" value="<%= lot._id %>">
+          <% }) %>
+    <input type="hidden" name="deliveryMethod" value="<%= deliveryMethod %>">
+    <input type="hidden" name="pickupName" value="<%= pickupName %>">
+    <input type="hidden" name="fullName" value="<%= fullName %>">
+    <input type="hidden" name="address" value="<%= address || '' %>">
+    <input type="hidden" name="postalCode" value="<%= postalCode || '' %>">
+
+    <input type="hidden" name="notes" value="<%= notes %>">
+    <input type="hidden" name="shippingService" value="<%= delivery.service || '' %>">
+    <input type="hidden" name="deliveryPrice" value="<%= delivery && typeof delivery.price !== 'undefined' ? delivery.price : 0 %>">
+
+     <% debts.forEach(d => { %>
+      <input type="hidden" name="includedDebts[]" value="<%= d._id %>">
+    <% }) %>
+    <button type="submit" class="confirm-button">Potwierdź i zapłać 💳</button>
+  </form>
+</div>
+<script>
+  function toggleDebtDetails() {
+    const details = document.getElementById('debtDetails');
+    const button = document.getElementById('toggleBtn');
+
+    if (details.style.display === 'none') {
+      details.style.display = 'block';
+      button.innerHTML = '🔼 Ukryj szczegóły zadłużenia';
+    } else {
+      details.style.display = 'none';
+      button.innerHTML = '🔽 Pokaż szczegóły zadłużenia';
+    }
+  }
+</script>
+<%- include('../partials/footer') %>

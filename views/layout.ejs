@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= title %> - BidLis</title>
+  <link rel="stylesheet" href="/styles.css?v=2" />
+</head>
+<body>
+
+  <%- include('./partials/header') %>
+  <main>
+    <%- body %>
+  </main>
+
+  
+  <%- include('./partials/footer') %>
+<!-- Кнопка "вгору" -->
+<button id="scrollToTopBtn" title="Do góry">↑</button>
+
+
+<!-- Скрипт -->
+<script>
+  window.onscroll = function() {
+    const btn = document.getElementById("scrollToTopBtn");
+    if (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300) {
+      btn.style.display = "block";
+    } else {
+      btn.style.display = "none";
+    }
+  };
+
+  document.getElementById("scrollToTopBtn").addEventListener("click", function() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+</script>
+
+<script>
+  window.addEventListener('pageshow', function (event) {
+    // Універсальне визначення: якщо сторінка взята з кешу — оновити
+    if (event.persisted || performance.getEntriesByType("navigation")[0].type === "back_forward") {
+      console.log('🔁 Повернення назад — перезавантаження');
+      window.location.reload();
+    }
+  });
+</script>
+</body>
+</html>

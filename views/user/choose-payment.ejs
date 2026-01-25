@@ -1,0 +1,120 @@
+<%- include('../partials/header') %>
+
+<style>
+  .order-box {
+    max-width: 660px;
+    margin: 50px auto;
+    margin-top: 80px;
+    background: #fffef9;
+    padding: 80px;
+    border-radius: 18px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+    font-family: 'Segoe UI', sans-serif;
+    color: #222;
+    position: relative;
+  }
+
+  .order-box h2 {
+    font-size: 28px;
+    color: #003366;
+    margin-bottom: 25px;
+    text-align: center;
+  }
+
+  .order-box form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 20px;
+  }
+
+  .order-box select {
+    padding: 12px;
+    font-size: 16px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    background-color: white;
+  }
+
+  .pay-btn {
+    width: 100%;
+    padding: 14px;
+    background-color: #f68b1f;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 17px;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+
+  .pay-btn:hover {
+    background-color: #e37613;
+  }
+
+  .emoji {
+    font-size: 22px;
+    margin-right: 6px;
+  }
+  
+  @media (min-width: 769px) {
+body {
+  margin: 5px;
+  padding-top: 88px;
+  background-size: 370px;
+  font-family: 'Arial', sans-serif;
+  color: #ffffff;
+  overflow-x: hidden;
+}
+  }
+</style>
+<main>
+<div class="order-box">
+  <h2><span class="emoji">💳</span>Wybierz metodę płatności</h2>
+
+  <form action="/process-payment/<%= lot._id %>" method="POST">
+    <label for="paymentMethod">Metoda płatności:</label>
+    <select name="paymentMethodType" id="paymentMethod" required>
+      <option value="">-- Wybierz --</option>
+      <option value="blik">BLIK</option>
+      <option value="card">Karta płatnicza</option>
+      <option value="paypal">PayPal</option>
+    </select>
+
+    <button type="submit" class="pay-btn">Przejdź do płatności <span class="emoji">➡️</span></button>
+  </form>
+</div>
+
+
+</main>
+
+<style>
+ 
+  html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  main {
+    flex: 1;
+  }
+
+  footer {
+    background: #003366;
+    color: white;
+    padding: 20px;
+    text-align: center;
+  }
+
+  /* решта стилів без змін */
+</style>
+
+
+<%- include('../partials/footer') %>

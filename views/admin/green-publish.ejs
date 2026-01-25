@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <title>Opublikuj lot (zielony) | BidLis</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <style>
+    :root{
+      --bg:#f5f7fb;
+      --card:#fff;
+      --muted:#6b7280;
+      --text:#333;
+      --line:#e5e7eb;
+      --brand:#e67e22;
+      --brandHover:#d35400;
+    }
+    *{box-sizing:border-box}
+    body {
+      margin: 0;
+      background: url('/img/3banner.jpg') repeat;
+      background-size: 370px;
+      font-family: 'Segoe UI', system-ui, Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 40px 15px;
+      color: var(--text);
+    }
+    .box {
+      background: var(--card);
+      padding: 28px;
+      border-radius: 12px;
+      max-width: 1000px;
+      width: 100%;
+      box-shadow: 0 4px 15px rgba(0,0,0,.08);
+      border: 1px solid #ececec;
+    }
+    h1 { margin: 0 0 14px; font-size: 24px; }
+    .meta {
+      background: #f7f7fb;
+      border: 1px solid #e9e9f6;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      color: #444;
+    }
+    .tags { display:flex; flex-wrap:wrap; gap:8px; }
+    .tag { background:#eef; border:1px solid #ccd; padding:4px 8px; border-radius:8px; }
+
+    .row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .col { flex: 1; min-width: 240px; }
+    label { display: block; margin: 10px 0 6px; font-weight: 600; color:#444; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      font-size: 15px;
+      background: #fff;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color:#b9b9ff; box-shadow:0 0 0 3px rgba(100,108,255,.12); }
+    textarea { min-height: 100px; resize: vertical; }
+    .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(140px,1fr)); gap:10px; margin-bottom: 8px;}
+    .img { border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#fafafa; }
+    .img img { width:100%; height:120px; object-fit:cover; display:block; }
+
+    .hint { font-size: 12px; color:var(--muted); margin-top:4px; }
+    .err { color:#b00020; margin-bottom:10px; font-weight:600; }
+
+    .btns { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+    .btn {
+      padding: 12px 16px; border: 0; border-radius: 8px; cursor: pointer;
+      background:var(--brand); color:#fff; font-weight:700; font-size:15px;
+    }
+    .btn:hover { background:var(--brandHover); }
+    .btn.alt { background:#6b7280; }
+    .btn.alt:hover { background:#555; }
+
+    .inline-checks{ display:flex; gap:14px; align-items:center; padding-top: 8px;}
+    .inline-checks label{ margin:0; font-weight:500; display:flex; gap:6px; align-items:center; }
+
+    .section-title{ margin:14px 0 6px; font-size:16px; font-weight:700; }
+    .divider{ height:1px; background:var(--line); margin:14px 0; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Opublikuj lot (zielony)</h1>
+
+    <% if (error) { %><div class="err"><%= error %></div><% } %>
+
+    <div class="meta">
+      <div class="tags">
+        <div class="tag">ID: <%= lot._id %></div>
+        <% if (lot.lotNumber) { %><div class="tag">Nr lotu: <%= lot.lotNumber %></div><% } %>
+        <div class="tag">Sekcja: <%= lot.group || '—' %></div>
+        <div class="tag">Bin: <%= inv?.bin || '—' %></div>
+        <div class="tag">Mag. sekcja: <%= inv?.section || '—' %></div>
+        <div class="tag">Barcode: <%= inv?.barcode || '—' %></div>
+      </div>
+    </div>
+
+    <% if (Array.isArray(lot.images) && lot.images.length) { %>
+      <label>Zdjęcia (istniejące)</label>
+      <div class="grid">
+        <% lot.images.forEach(src => { %>
+          <div class="img"><img src="<%= src %>" alt=""></div>
+        <% }) %>
+      </div>
+    <% } %>
+
+    <form method="POST" action="/admin/green/publish/<%= lot._id %>" enctype="multipart/form-data">
+      <div class="row">
+        <div class="col">
+          <label>Tytuł</label>
+          <input name="title" value="<%= lot.title || '' %>" required>
+        </div>
+
+        <div class="col">
+          <label>Kategoria</label>
+          <select name="category" required>
+            <option value="">-- Wybierz kategorię --</option>
+            <% const categories = [
+              'Zoologia','Dom i ogród','Meble','Elektronika','Dla dzieci','Ogród i taras',
+              'Uroda i pielęgnacja','Narzędzia i remont','Zabawki','Sport','Zdrowie i dom',
+              'Narzędzia','Odzież','Biuro','Telefony i akcesoria','Sztuka i rękodzieło','Przemysł','Inne'
+            ]; %>
+            <% categories.forEach(cat => { %>
+              <option value="<%= cat %>" <%= (lot.category===cat)?'selected':'' %>><%= cat %></option>
+            <% }) %>
+          </select>
+        </div>
+
+        <div class="col">
+          <label>Stan produktu</label>
+          <select name="condition" required>
+            <option value="">-- Wybierz stan --</option>
+            <option value="Super stan" <%= lot.condition==='Super stan'?'selected':'' %>>Super stan</option>
+            <option value="Jak nowy" <%= lot.condition==='Jak nowy'?'selected':'' %>>Jak nowy</option>
+            <option value="Uszkodzone opakowanie" <%= lot.condition==='Uszkodzone opakowanie'?'selected':'' %>>Uszkodzone opakowanie</option>
+            <option value="W ciężkim stanie" <%= lot.condition==='W ciężkim stanie'?'selected':'' %>>W ciężkim stanie</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Krótki opis</label>
+      <input name="shortDescription" value="<%= lot.shortDescription || '' %>" required>
+
+      <label>Pełny opis</label>
+      <textarea name="fullDescription" required><%= lot.fullDescription || '' %></textarea>
+
+      <div class="row">
+        <div class="col">
+          <label for="retailPrice">Rynkowa cena (zł) — opcjonalnie</label>
+          <input id="retailPrice" type="number" step="0.01" name="retailPrice" value="<%= (defaults.retailPrice ?? '') %>">
+        </div>
+        <div class="col">
+          <label>Cena początkowa</label>
+          <input type="number" step="0.01" name="startingPrice" value="<%= defaults.startingPrice %>" required>
+        </div>
+        <div class="col">
+          <label>Minimalny krok licytacji</label>
+          <input type="number" step="0.01" name="minBidStep" value="<%= defaults.minBidStep %>" required>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col">
+          <label>Miasto</label>
+          <input name="city" value="<%= lot.location?.city || 'Warszawa' %>" required>
+        </div>
+        <div class="col">
+          <label>Dostępność</label>
+          <div class="inline-checks">
+            <label><input type="checkbox" name="pickup" <%= lot.location?.pickup ? 'checked':'' %> > Odbiór osobisty</label>
+            <label><input type="checkbox" name="delivery" <%= lot.location?.delivery ? 'checked':'' %> > Dostawa</label>
+          </div>
+          <div class="hint">Możesz zaznaczyć obie opcje.</div>
+        </div>
+        <div class="col">
+          <label>Grupa po publikacji</label>
+          <select name="group">
+            <option value="none">Zwykła aukcja</option>
+            <option value="super">Super aukcja</option>
+            <option value="daily">Licytacja dnia</option>
+            <option value="premium">Premium aukcja</option>
+          </select>
+          <div class="hint">Opublikowane loty nie powinny zostawać w 'green'.</div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col">
+          <label>Data publikacji (start)</label>
+          <input type="datetime-local" name="startTime" value="">
+          <div class="hint">Obowiązkowe tylko przy „🚀 Opublikuj”.</div>
+        </div>
+        <div class="col">
+          <label>Data zakończenia</label>
+          <input type="datetime-local" name="endTime" value="">
+          <div class="hint">Musi być później niż data startu.</div>
+        </div>
+        <div class="col">
+          <label>Link do produktu (źródło)</label>
+          <input id="sourceLinkInput" name="sourceLink" type="url"
+                 value="<%= (lot && typeof lot.sourceLink === 'string' && lot.sourceLink.trim())
+                            ? lot.sourceLink.trim()
+                            : (typeof sourceLinkEffective === 'string' ? sourceLinkEffective : '') %>"
+                 placeholder="https://...">
+          <div class="hint">Pole opcjonalne.</div>
+         
+
+        </div>
+      </div>
+      
+<script>
+  (function(){
+    var el = document.getElementById('sourceLinkInput');
+    if (!el) return;
+    var serverVal = el.getAttribute('value') || '';
+    // Якщо інпут пустий (JS його стер або DOM створився порожнім) — відновлюємо серверне значення
+    if (!el.value && serverVal) el.value = serverVal;
+  })();
+</script>
+
+      <div class="divider"></div>
+
+      <div class="section-title">Zdjęcia — dodaj nowe (max 5 na raz)</div>
+      <input type="file" name="images" accept="image/*" multiple>
+      <div class="hint">Nowe zdjęcia zostaną dołączені до існуючих (дублікати автоматично відсікаються).</div>
+
+      <div class="btns">
+        <button class="btn alt" type="submit" name="publishAction" value="draft">💾 Zapisz jako szkic</button>
+        <button class="btn" type="submit" name="publishAction" value="publish">🚀 Opublikuj</button>
+      </div>
+    </form>
+  </div>
+</body>
+</html>

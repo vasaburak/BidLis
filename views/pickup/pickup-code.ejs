@@ -1,0 +1,21 @@
+<%- include('../partials/header') %>
+<head>
+  <meta charset="utf-8"/>
+  <title>Kod odbioru</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", sans-serif; 
+           padding: 16px; text-align: center; }
+    h1 { font-size: 22px; margin: 8px 0 12px; }
+    .code { font-size: 28px; font-weight: 800; letter-spacing: 1px; margin: 8px 0 16px; }
+    img { max-width: 320px; width: 100%; height: auto; }
+    .muted { color: #666; font-size: 13px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Kod odbioru</h1>
+  <div class="code"><%= code %></div>
+  <img src="<%= dataUrl %>" alt="QR"/>
+  <div class="muted">Pokaż ten kod pracownikowi przy wydaniu.</div>
+</body>
+<%- include('../partials/footer') %>

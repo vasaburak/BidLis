@@ -1,0 +1,177 @@
+<%- include('../partials/header') %>
+
+<style>
+    @media (min-width: 769px) {
+body {
+  margin: 5px;
+  padding-top: 58px;
+  background-size: 370px;
+  font-family: 'Arial', sans-serif;
+  color: #ffffff;
+  overflow-x: hidden;
+}
+  }
+  .order-box {
+    max-width: 660px;
+    margin: 50px auto;
+    background: #fffef9;
+    padding: 40px;
+    border-radius: 18px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+    font-family: 'Segoe UI', sans-serif;
+    color: #222;
+    position: relative;
+  }
+
+  .order-box h2 {
+    font-size: 28px;
+    color: #003366;
+    margin-bottom: 25px;
+    text-align: center;
+  }
+
+  .order-box p {
+    font-size: 17px;
+    margin-bottom: 12px;
+    line-height: 1.6;
+  }
+
+  .order-box p span {
+    font-weight: 600;
+  }
+
+  .emoji {
+    font-size: 22px;
+    margin-right: 6px;
+  }
+
+  .total-line {
+    font-size: 20px;
+    font-weight: 700;
+    color: #0b5394;
+    margin-top: 25px;
+    text-align: center;
+  }
+
+  .pay-btn {
+    display: block;
+    width: 100%;
+    margin-top: 30px;
+    padding: 14px;
+    background-color: #f68b1f;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 17px;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+
+  .pay-btn:hover {
+    background-color: #e37613;
+  }
+  
+</style>
+<main>
+  <div class="order-box">
+    <h2>Podsumowanie zamówienia <span class="emoji">🧾</span></h2>
+
+    <% const serviceFee = 2; %>
+    <% const delivery = lot.deliveryDetails || {}; %>
+    <% const commission = parseFloat((lot.currentPrice * 0.15).toFixed(2)); %>
+    <% const debtAmount = Number(typeof totalDebt !== 'undefined' ? totalDebt : 0); %>
+    <% const total = (lot.currentPrice + (delivery.price || 0) + commission + serviceFee + debtAmount).toFixed(2); %>
+
+    <p><span class="emoji">🏷️</span><span>Tytuł:</span> <%= lot.title %></p>
+    <p><span class="emoji">#️⃣</span><span>Numer licytacji:</span> <%= lot.lotNumber %></p>
+    <p><span class="emoji">🏆</span><span>Zwycięzca:</span> <%= lot.winner?.name || 'Nieznany' %></p>
+    <p><span class="emoji">⏰</span><span>Data zakończenia:</span> <%= lot.endTime.toLocaleString('pl-PL') %></p>
+    <p><span class="emoji">🔧</span><span>Opłata serwisowa:</span> <%= serviceFee.toFixed(2) %> zł</p>
+    <p><span class="emoji">💰</span><span>Cena:</span> <%= lot.currentPrice %> zł</p>
+    <p><span class="emoji">🚚</span><span>Dostawa:</span> <%= delivery.price || 0 %> zł (<%= delivery.service || 'brak' %>)</p>
+    <p><span class="emoji">🧾</span><span>Komisja (15%):</span> <%= commission %> zł</p>
+   
+   
+    <% if (debtAmount > 0) { %>
+      <div style="background: #fff0f0; border-left: 6px solid #f00; padding: 15px; margin: 20px 0; border-radius: 10px;">
+        <p style="margin: 0; font-size: 17px; color: #b30000;">
+          ⚠️ <strong>Masz nieopłacone zadłużenie:</strong> <%= debtAmount.toFixed(2) %> zł
+        </p>
+        <p style="margin: 5px 0 10px; color: #444;">Ta kwota zostanie doliczona do bieżącego zamówienia.</p>
+    
+        <button onclick="toggleDebtDetails()" id="toggleBtn" style="padding: 6px 12px; background: #f68b1f; border: none; border-radius: 5px; color: white; cursor: pointer;">
+          🔽 Pokaż szczegóły zadłużenia
+        </button>
+    
+        <div id="debtDetails" style="display: none; margin-top: 15px; background: #ffeaea; padding: 10px 15px; border-radius: 8px;">
+          <ul style="margin: 0; padding-left: 20px; list-style-type: '📌 ';">
+            <% debts.forEach(debt => { %>
+              <li style="margin-bottom: 15px;">
+                <strong><%= debt.lotId?.title || "Brak opisu" %></strong><br>
+                💰 Kwota: <%= debt.amount.toFixed(2) %> zł<br>
+                🏆 Data wygranej: 
+                <%= debt.lotId?.endTime 
+                      ? new Date(debt.lotId.endTime).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }) 
+                      : '–' %>
+              </li>
+            <% }); %>
+          </ul>
+        </div>
+      </div>
+  
+    <% } %>
+
+
+    <p class="total-line">Do zapłaty: <span><%= total %> zł</span> <span class="emoji">✅</span></p>
+
+    <form action="/choose-payment/<%= lot._id %>" method="GET">
+      <% if (debtAmount > 0) { %>
+        <input type="hidden" name="debtAmount" value="<%= debtAmount.toFixed(2) %>">
+      <% } %>
+      <% debts.forEach(debt => { %>
+        <input type="hidden" name="includedDebts" value="<%= debt._id %>">
+      <% }); %>
+
+      <button type="submit" class="pay-btn">Potwierdź i zapłać <span class="emoji">💳</span></button>
+    </form>
+  </div>
+</main>
+<script>
+  function toggleDebtDetails() {
+    const block = document.getElementById('debtDetails');
+    block.style.display = block.style.display === 'none' ? 'block' : 'none';
+  }
+</script>
+<style>
+  html, body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+main {
+  flex: 1;
+}
+footer {
+  background: #003366;
+  color: white;
+  padding: 20px;
+  text-align: center;
+}
+</style>
+
+<script>
+  function toggleDebtDetails() {
+    const details = document.getElementById('debtDetails');
+    const button = document.getElementById('toggleBtn');
+
+    if (details.style.display === 'none') {
+      details.style.display = 'block';
+      button.innerHTML = '🔼 Ukryj szczegóły zadłużenia';
+    } else {
+      details.style.display = 'none';
+      button.innerHTML = '🔽 Pokaż szczegóły zadłużenia';
+    }
+  }
+</script>
+
+<%- include('../partials/footer') %>

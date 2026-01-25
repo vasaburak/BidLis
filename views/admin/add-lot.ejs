@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <title>Dodaj nowy lot | BidLis</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      margin: 0;
+      background: url('/img/3banner.jpg') repeat;
+      background-size: 370px;
+      font-family: 'Segoe UI', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 40px 15px;
+    }
+
+
+    .form-box {
+      background: white;
+      padding: 35px;
+      border-radius: 12px;
+      max-width: 700px;
+      width: 100%;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    }
+
+    .form-box h1 {
+      text-align: center;
+      margin-bottom: 25px;
+      font-size: 26px;
+      color: #333;
+    }
+
+    .form-box label {
+      display: block;
+      margin: 12px 0 5px;
+      font-weight: 600;
+      color: #444;
+    }
+
+    .form-box input,
+    .form-box textarea,
+    .form-box select {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      margin-bottom: 15px;
+      font-size: 15px;
+    }
+
+    .form-box textarea {
+      resize: vertical;
+      min-height: 90px;
+    }
+
+    .checkboxes {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 15px;
+    }
+
+    .checkboxes label {
+      font-weight: normal;
+    }
+
+    .form-box button {
+      width: 100%;
+      padding: 13px;
+      background-color: #e67e22;
+      color: white;
+      border: none;
+      font-size: 16px;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .form-box button:hover {
+      background-color: #d35400;
+    }
+
+    @media (max-width: 600px) {
+      .form-box {
+        padding: 25px;
+      }
+    }
+  </style>
+  <style>
+    select {
+      width: 100%;
+      padding: 10px;
+      font-size: 16px;
+      margin-bottom: 15px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      background-color: white;
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+    }
+  
+    label {
+      font-weight: 600;
+      margin-bottom: 6px;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="form-box">
+    <h1>Dodaj nowy lot</h1>
+    <% if (error) { %>
+      <p style="color: red; text-align: center;"><%= error %></p>
+    <% } %>
+    <form method="POST" action="/admin/add-lot" enctype="multipart/form-data">
+      <label>Tytuł</label>
+      <input type="text" name="title" required>
+      
+      <label for="retailPrice">Rynkowa cena (zł):</label>
+      <input type="number" name="retailPrice" step="0.01" />
+
+      <label>Krótki opis</label>
+      <input type="text" name="shortDescription" required>
+
+      <label>Pełny opis</label>
+      <textarea name="fullDescription" required></textarea>
+
+      <label>Kategoria</label>
+      <select name="category" required>
+        <option value="">-- Wybierz kategorię --</option>
+        <option value="Zoologia">🐶 Zoologia</option>
+        <option value="Dom i ogród">🏠 Dom i ogród </option>
+        <option value="Meble">Meble </option>
+        <option value="Elektronika">🔌 Elektronika </option>
+        <option value="Dla dzieci">👶 Dla dzieci</option>
+        <option value="Ogród i taras">🌿 Ogród i taras</option>
+        <option value="Uroda i pielęgnacja">💄 Uroda i pielęgnacja</option>
+        <option value="Narzędzia i remont">🔧 Narzędzia i remont</option>
+        <option value="Zabawki">🧸 Zabawki</option>
+        <option value="Sport">⚽ Sport</option>
+        <option value="Zdrowie i dom">🧼 Zdrowie i dom</option>
+        <option value="Narzędzia">🧼 Narzędzia</option>
+        <option value="Odzież">👗 Odzież</option>
+        <option value="Biuro">📎 Biuro</option>
+        <option value="Telefony i akcesoria">📱 Telefony i akcesoria</option>
+        <option value="Sztuka i rękodzieło">🎨 Sztuka i rękodzieło</option>
+        <option value="Przemysł">🏭 Przemysł</option>
+        <option value="Inne">🔹 Inne</option>
+      </select>
+
+      <label>Stan produktu</label>
+      <select name="condition" required>
+        <option value="">-- Wybierz stan --</option>
+        <option value="Super stan">Super stan</option>
+        <option value="Jak nowy">Jak nowy</option>
+        <option value="Uszkodzone opakowanie">Uszkodzone opakowanie</option>
+        <option value="W ciężkim stanie">W ciężkim stanie</option>
+      </select>
+
+      <label>Grupa specjalna (opcjonalnie)</label>
+      <select name="group">
+        <option value="none">Zwykła aukcja</option>
+        <option value="super">Super aukcja</option>
+        <option value="daily">Licytacja dnia</option>
+        <option value="premium">Premium aukcja</option>
+      </select>
+
+      <label>Cena początkowa</label>
+      <input type="number" name="startingPrice" step="0.01" required>
+
+      <label>Minimalny krok licytacji</label>
+      <input type="number" name="minBidStep" step="0.01" required>
+
+      <label>Miasto</label>
+      <input type="text" name="city" required>
+
+      <div class="checkboxes">
+        <label><input type="checkbox" name="pickup"> Odbiór osobisty</label>
+        <label><input type="checkbox" name="delivery"> Dostawa</label>
+      </div>
+
+      <label>Data rozpoczęcia</label>
+      <input type="datetime-local" name="startTime" required>
+
+      <label>Data zakończenia</label>
+      <input type="datetime-local" name="endTime" required>
+
+      <label>Zdjęcia (max 5)</label>
+      <input type="file" name="images" accept="image/*" multiple>
+
+      <button type="submit">Dodaj lot</button>
+    </form>
+  </div>
+</body>
+</html>

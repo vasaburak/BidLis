@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pl">
+  
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title><%= typeof lot !== 'undefined' ? lot.title : 'BidLis – Aukcje online' %></title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="/styles.css?v=2">
+  
+</head>
+<body>
+
+    <header>
+        <div class="header-container">
+          <a href="/" style="display: flex; align-items: center; gap: 8px;">
+            <img src="/img/logo.png" alt="BidLis Logo" style="height: 65px;" />
+          </a>
+      <!-- ФОРМА ДЛЯ КОМП'ЮТЕРА (одним рядком) -->
+      <form action="/search" method="GET" class="search-form-desktop">
+        <input type="text" name="q" placeholder="Szukaj licytacji..." required />
+        <button type="submit">🔍</button>
+      </form>
+
+          <nav>
+            <% if (user) { %>
+              <span style="font-weight: bold; color: #003366;"><%= user.name %></span>
+              <a href="/logout?returnTo=<%= encodeURIComponent(currentUrl) %>" style="text-decoration: none; color: #e53935; font-weight: bold;">Wyloguj się</a>
+               <% } else { %>
+              <a href="/login" style="text-decoration: none; color: #F57600; font-weight: bold;">Zaloguj się</a>
+              <a href="/register" style="text-decoration: none; color: #003366; font-weight: bold;">Zarejestruj się</a>
+            <% } %>
+            <button id="menuToggle" onclick="toggleMobileMenu()">☰</button>
+            
+          </nav>
+        </div>
+      
+        <!-- Другий рядок для пошуку (видно лише на мобілках) -->
+        <div class="search-form-mobile-wrapper">
+            <form action="/search" method="GET" class="search-form-mobile">
+              <input type="text" name="q" placeholder="Szukaj licytacji..." required />
+              <button type="submit">🔍</button>
+            </form>
+          </div>
+      </header>
+      
+      
+      <!-- Бокове меню -->
+    
+      <div id="sideMenu">
+        <button id="closeMenu" onclick="toggleMobileMenu()" style="align-self: flex-end; background: none; border: none; font-size: 32px; cursor: pointer;">✕</button>
+      
+        <% 
+          // Надійно визначаємо роль (працює і з isAdmin/isManager, і з roles[])
+          const __role = user && (
+            user.role || 
+            (user.isAdmin && 'admin') || 
+            (user.isManager && 'manager') || 
+            (Array.isArray(user.roles) && user.roles[0]) || 
+            (user.isWorker && 'worker')
+          );
+        %>
+        <% if (__role === 'admin' || __role === 'manager') { %>
+          <hr>
+          <!-- 🔒 Показуються лише адміну/менеджеру -->
+          <a href="/admin/lots"><i class="fa-solid fa-list"></i> Lista lotów (Admin)</a>
+          <a href="/worker/intake"><i class="fa-solid fa-boxes-packing"></i> Przyjęcie towaru</a>
+          <a href="/admin/klient">Контроль користувачів</a>
+          <a href="/tools/box-calculator"><i class="fa-solid fa-calculator"></i> Kalkulator pudełek</a>
+          <a href="/admin/bidding-settings">Упр.Правил Ставки</a>
+         <a href="/staff">Видача лотів</a>
+         <a href="/qr/daily/view ">Шрих-код для відбору</a>
+          <a href="/admin/analytics"><i class="fa-solid fa-chart-line"></i> Аналітика (Admin)</a>
+        <% } %>
+
+
+        <% if (user) { %>
+          <a href="/my-bids"><i class="fa-solid fa-gavel"></i> Moje licytacje</a>
+          <a href="/my-wins"><i class="fa-solid fa-trophy"></i> Moje wygrane</a>
+          <a href="/favorites"><i class="fa-solid fa-heart"></i> Ulubione aukcje</a>
+          <a href="/my-account"><i class="fa-solid fa-user"></i> Profil</a>
+          <a href="/payments"><i class="fa-solid fa-credit-card"></i> Płatności</a>
+          <a href="/invoices"><i class="fa-solid fa-file-invoice"></i> Faktury</a>
+      
+         
+          <a href="/logout" style="color: #e53935;"><i class="fa-solid fa-sign-out-alt"></i> Wyloguj się</a>
+        <% } else { %>
+          <a href="/login" style="color: #F57600;"><i class="fa-solid fa-sign-in-alt"></i> Zaloguj się</a>
+          <a href="/register" style="color: #003366;"><i class="fa-solid fa-user-plus"></i> Zarejestruj się</a>
+        <% } %>
+      </div>
+
+
+      <style>
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+      </style>
+      
+      <script>
+        function toggleMobileMenu() {
+          const menu = document.getElementById("sideMenu");
+          menu.classList.toggle("show");
+        }
+      
+        // Закриття при кліку поза меню
+        document.addEventListener("click", function(event) {
+          const menu = document.getElementById("sideMenu");
+          const toggle = document.getElementById("menuToggle");
+          const close = document.getElementById("closeMenu");
+      
+          if (
+            menu.classList.contains("show") &&
+            !menu.contains(event.target) &&
+            !toggle.contains(event.target) &&
+            !close.contains(event.target)
+          ) {
+            menu.classList.remove("show");
+          }
+        });
+      </script>
+
+<!-- Кнопка "вгору" -->
+<button id="scrollToTopBtn" title="Do góry">↑</button>
+
+<!-- Скрипт -->
+<script>
+  window.onscroll = function() {
+    const btn = document.getElementById("scrollToTopBtn");
+    if (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300) {
+      btn.style.display = "block";
+    } else {
+      btn.style.display = "none";
+    }
+  };
+
+  document.getElementById("scrollToTopBtn").addEventListener("click", function() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+</script>

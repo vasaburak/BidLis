@@ -1,0 +1,125 @@
+<%- include('partials/header') %>
+
+<style>
+  /* Акуратний контейнер: не надто вузько на ПК, з відступами на мобільних */
+  .summary-container{
+    width: clamp(320px, 92vw, 900px);   /* максимум ~900px на десктопі */
+    margin: 28px auto;
+    padding: clamp(16px, 4vw, 28px);    /* на мобільних трошки більші внутрішні поля */
+    background-color: #fff;
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.06);
+    font-family: 'Segoe UI', sans-serif;
+    color: #333;
+    box-sizing: border-box;
+  }
+  /* На дуже широких екранах зробимо контейнер трохи компактнішим */
+  @media (min-width: 1440px){
+    .summary-container{ width: 860px; }
+  }
+
+  .summary-container h2{
+    text-align: center;
+    color: #003366;
+    margin: 8px 0 22px;
+    line-height: 1.2;
+  }
+  /* Додатковий верхній відступ на мобільних під фіксований хедер */
+  @media (max-width: 768px){
+    .summary-container h2{ margin-top: 14px; }
+  }
+
+  .summary-container p{
+    font-size: 16px;
+    margin: 10px 0;
+    line-height: 1.55;
+  }
+
+  .summary-container h3{
+    margin-top: 24px;
+    font-size: 20px;
+    color: #003366;
+    border-bottom: 1px solid #e6eaf0;
+    padding-bottom: 10px;
+  }
+
+  .lot-list{
+    margin-top: 14px;
+    padding-left: 18px;
+  }
+  .lot-list li{
+    margin-bottom: 8px;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  .confirm-button{
+    display: block;
+    width: 100%;
+    max-width: 320px;                  /* кнопка не «розлазиться» на широких */
+    margin: 26px auto 0;
+    padding: 14px 0;
+    background-color: #28a745;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background-color .2s ease;
+  }
+  .confirm-button:hover{ background-color: #218838; }
+</style>
+<%
+// safe defaults so EJS never throws
+const _deliveryPrice =
+  (typeof delivery !== 'undefined' && delivery && typeof delivery.price === 'number')
+    ? delivery.price
+    : (typeof deliveryPrice === 'number' ? deliveryPrice : 0);
+
+const _fullName        = (typeof fullName        !== 'undefined' ? fullName        : '');
+const _address         = (typeof address         !== 'undefined' ? address         : '');
+const _postalCode      = (typeof postalCode      !== 'undefined' ? postalCode      : '');
+const _notes           = (typeof notes           !== 'undefined' ? notes           : '');
+const _shippingService = (typeof shippingService !== 'undefined' ? shippingService : '');
+%>
+
+<div class="summary-container">
+  <h2>🧾 Podsumowanie dostawy</h2>
+
+  <p><strong>Metoda dostawy:</strong> <%= deliveryMethod === 'pickup' ? 'Odbiór osobisty' : 'Kurier' %></p>
+
+  <% if (deliveryMethod === 'pickup') { %>
+    <p><strong>Odbierający:</strong> <%= pickupName %></p>
+  <% } else { %>
+    <p><strong>Imię i nazwisko:</strong> <%= fullName %></p>
+    <p><strong>Adres:</strong> <%= address %></p>
+    <p><strong>Kod pocztowy:</strong> <%= postalCode %></p>
+    <p><strong>Uwagi:</strong> <%= notes || 'Brak' %></p>
+    <p><strong>Firma kurierska:</strong> <%= shippingService %></p>
+  <% } %>
+
+  <h3>📦 Aukcje do wspólnej dostawy:</h3>
+  <ul class="lot-list">
+    <% lots.forEach(lot => { %>
+      <li><strong><%= lot._id.toString() %></strong>: <%= lot.title %></li>
+    <% }) %>
+  </ul>
+
+  <form action="/finalize-delivery" method="POST">
+    <% lots.forEach(lot => { %>
+      <input type="hidden" name="selectedLots[]" value="<%= lot._id %>">
+    <% }) %>
+    <input type="hidden" name="deliveryMethod" value="<%= deliveryMethod %>">
+    <input type="hidden" name="deliveryPrice" value="<%= _deliveryPrice %>">
+    <input type="hidden" name="fullName" value="<%= _fullName %>">
+    <input type="hidden" name="address" value="<%= _address %>">
+    <input type="hidden" name="postalCode" value="<%= _postalCode %>">
+    <input type="hidden" name="notes" value="<%= _notes %>">
+    <input type="hidden" name="shippingService" value="<%= _shippingService %>">
+
+    <button type="submit" class="confirm-button">✅ Potwierdź i przejdź do płatności</button>
+  </form>
+</div>
+
+<%- include('partials/footer') %>

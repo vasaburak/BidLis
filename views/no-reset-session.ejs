@@ -1,0 +1,56 @@
+<%- include('partials/header') %>
+
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: Arial, sans-serif;
+      background-size: 370px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .message-box {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 35px;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+      max-width: 400px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .message-box h2 {
+      color: #c0392b;
+      margin-bottom: 20px;
+    }
+
+    .message-box p {
+      font-size: 15px;
+      color: #333;
+    }
+
+    .message-box a {
+      display: inline-block;
+      margin-top: 15px;
+      color: #e67e22;
+      text-decoration: underline;
+    }
+
+    .message-box a:hover {
+      text-decoration: none;
+    }
+  </style>
+  <title>Błąd sesji | BidLis</title>
+  <body>
+  <div class="message-box">
+    <h2>Brak sesji resetowania</h2>
+    <p>Twoja sesja wygasła lub nie została rozpoczęta poprawnie.</p>
+    <p>Za chwilę nastąpi przekierowanie...</p>
+    <a href="/forgot-password">← Wróć teraz</a>
+  </div>
+
+
+<%- include('partials/footer') %>
