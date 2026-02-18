@@ -257,12 +257,11 @@ app.use(managementRoutes); // без префікса
 // Юридичні сторінки
 app.use('/', require('./routes/legal')); // /faq тощо
 
-// Завантаження
-app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
-  immutable: true,
-  maxAge: '30d'
-}));
 
+app.use(
+  '/uploads',
+  express.static(path.join(__dirname, '..', 'shared', 'uploads'))
+);
 // Головна
 app.get('/', async (req, res) => {
   const lots = await Lot.find({ endTime: { $gt: new Date() } }).limit(6).sort({ createdAt: -1 });
