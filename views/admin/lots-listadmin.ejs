@@ -398,6 +398,14 @@ button.button.blue:hover { background-color: #2471a3; }
   
         <!-- Tytuł (з метаданими/бейджами) -->
         <td>
+<div style="display:flex; gap:10px; align-items:flex-start;">
+<% if (Array.isArray(lot.images) && lot.images.length > 0) { %>
+  <img src="<%= lot.images[0] %>" 
+       style="width:60px; height:60px; object-fit:cover; border-radius:6px; border:1px solid #ddd;" />
+<% } else { %>
+  <div style="width:60px; height:60px; background:#eee; border-radius:6px;"></div>
+<% } %>
+
           <div class="lot-meta">
             <div style="font-weight:600;"><%= lot.title %></div>
             <span class="lot-number">[<%= lot.lotNumber %>]</span>
@@ -434,6 +442,41 @@ button.button.blue:hover { background-color: #2471a3; }
                 (lot.paymentStatus === 'pending' || lot.paymentStatus === 'awaiting_admin_confirmation') &&
                 (lot.orderStatus === 'awaiting_payment_confirmation' || lot.orderStatus === 'awaiting_admin_confirmation' || lot.orderStatus === 'pending')
             ) { %>
+
+
+<% if (lot.receiptSent) { %>
+
+<button class="button green">
+  ✓ Paragon wysłany
+</button>
+
+<form 
+  action="<%= lot.groupToken ? '/admin/send-receipt-group/' + lot._id : '/admin/send-receipt/' + lot._id %>" 
+  method="POST" 
+  style="display:inline;"
+>
+  <input type="hidden" name="section" value="<%= curSection %>">
+  <button type="submit" class="button gray">
+    Wyślij ponownie
+  </button>
+</form>
+
+<% } else { %>
+
+<form 
+  action="<%= lot.groupToken ? '/admin/send-receipt-group/' + lot._id : '/admin/send-receipt/' + lot._id %>" 
+  method="POST" 
+  style="display:inline;"
+>
+  <input type="hidden" name="section" value="<%= curSection %>">
+  <button type="submit" class="button blue">
+    🧾 Wyślij paragon
+  </button>
+</form>
+
+<% } %>
+
+
               <span class="badge badge-await-confirm">Очікує підтвердження оплати</span>
             <% } else if (inOverdueSection) { %>
               <span class="badge badge-await">⏰ Po terminie</span>
@@ -456,6 +499,8 @@ button.button.blue:hover { background-color: #2471a3; }
   <span class="badge badge-active" title="Повернення завершено">✅ Повернення — оброблено</span>
 <% } %>
           </div>
+</div>
+
         </td>
   
         <!-- Kategoria -->

@@ -1,4 +1,5 @@
 
+
 <script id="bid-guard-data" type="application/json">
   <%- JSON.stringify({
     // kto i w jakim stanie
@@ -154,35 +155,51 @@
         });
       }
     
-      function nextImage(id) {
-        const images = getImages(id);
-        if (!images.length) return;
-    
-        imageIndexes[id] = (imageIndexes[id] || 0) + 1;
-        if (imageIndexes[id] >= images.length) imageIndexes[id] = 0;
-    
-        const imgEl = document.getElementById('slider-image-' + id);
-        if (imgEl) imgEl.src = images[imageIndexes[id]];
-    
-        updateDots(id);
-      }
-    
-      function prevImage(id) {
-        const images = getImages(id);
-        if (!images.length) return;
-    
-        imageIndexes[id] = (imageIndexes[id] || 0) - 1;
-        if (imageIndexes[id] < 0) imageIndexes[id] = images.length - 1;
-    
-        const imgEl = document.getElementById('slider-image-' + id);
-        if (imgEl) imgEl.src = images[imageIndexes[id]];
-    
-        updateDots(id);
-      }
+function nextImage(id) {
+  const images = getImages(id);
+  if (!images.length) return;
+
+  imageIndexes[id] = (imageIndexes[id] || 0) + 1;
+  if (imageIndexes[id] >= images.length) imageIndexes[id] = 0;
+
+  const imgEl = document.getElementById('slider-image-' + id);
+
+  // 🔥 PRELOAD наступного фото
+  const nextIndex = (imageIndexes[id] + 1) % images.length;
+  const preloadImg = new Image();
+  preloadImg.src = images[nextIndex];
+
+  // показуємо поточне
+  if (imgEl) imgEl.src = images[imageIndexes[id]];
+
+}
+
+function prevImage(id) {
+  const images = getImages(id);
+  if (!images.length) return;
+
+  imageIndexes[id] = (imageIndexes[id] || 0) - 1;
+  if (imageIndexes[id] < 0) imageIndexes[id] = images.length - 1;
+
+  const imgEl = document.getElementById('slider-image-' + id);
+
+  // 🔥 PRELOAD попереднього фото
+  const prevIndex = (imageIndexes[id] - 1 + images.length) % images.length;
+  const preloadImg = new Image();
+  preloadImg.src = images[prevIndex];
+
+  // показуємо поточне
+  if (imgEl) imgEl.src = images[imageIndexes[id]];
+
+  updateDots(id);
+}
+
+
     
       document.addEventListener('DOMContentLoaded', () => {
         // Клік по превʼю для відкриття модалки
         // Ініціалізація індексів зображень при завантаженні
+
 document.querySelectorAll('[id^="slider-image-"]').forEach(img => {
   const id = img.id.replace('slider-image-', '');
   if (!imageIndexes[id]) {
@@ -190,6 +207,7 @@ document.querySelectorAll('[id^="slider-image-"]').forEach(img => {
     updateDots(id);
   }
 });
+
         document.querySelectorAll('[id^="slider-image-"]').forEach(img => {
           img.addEventListener('click', () => {
             const id = img.id.replace('slider-image-', '');
@@ -358,12 +376,17 @@ document.querySelectorAll('[id^="slider-image-"]').forEach(img => {
     display: none !important;
   }
 
-  .slider-dots {
-    display: flex;
-    justify-content: center;
-    margin-top: 10px;
-    gap: 8px;
-  }
+.slider-dots {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  
+  display: flex;
+  gap: 8px;
+  z-index: 5; /* 🔥 КЛЮЧОВЕ */
+}
+
 }
 
 /* На десктопі крапки ховаємо */
@@ -515,14 +538,46 @@ document.querySelectorAll('[id^="slider-image-"]').forEach(img => {
         <div class="accordion-item">
           <button class="accordion-header">Dostawa <span class="icon">+</span></button>
           <div class="accordion-content">
-            <p>Informacje o sposobie dostawy zostaną dodane tutaj.</p>
+            <p>📦 Dostawa
+	•	Odbiór osobisty możliwy na terenie Warszawy.
+Dokładny adres oraz szczegóły odbioru zostaną przekazane po opłaceniu zamówienia.
+	•	Wysyłka na terenie całej Polski jest dostępna.
+Dostępne metody dostawy, przewidywany czas realizacji oraz dokładny koszt zostaną przedstawione w trakcie składania zamówienia.
+	•	Koszt dostawy zależy od:
+	•	gabarytów i wagi towaru,
+	•	wybranej formy wysyłki,
+	•	adresu dostawy.
+	•	Towar jest odpowiednio zabezpieczany do transportu.
+Ryzyko uszkodzenia w trakcie dostawy regulowane jest zgodnie z obowiązującymi przepisami prawa.</p>
           </div>
         </div>
       
         <div class="accordion-item">
           <button class="accordion-header">Płatność <span class="icon">+</span></button>
           <div class="accordion-content">
-            <p>Informacje o płatności zostaną dodane tutaj.</p>
+            <p>💳 Płatność i zasady aukcji
+• Do wylicytowanej ceny zostaje doliczona:
+• podatek VAT: 23% wartości wylicytowanego lotu,
+• opłata serwisowa platformy: 2 zł.
+	•	Płatność realizowana jest online za pośrednictwem bezpiecznego systemu płatności Stripe, który umożliwia m.in.:
+	•	płatność kartą,
+	•	szybkie płatności online,
+	•	inne dostępne metody zgodnie z ofertą operatora.
+	•	Brak opłaty za wygrany lot w wyznaczonym terminie może skutkować:
+	•	powstaniem zadłużenia na koncie użytkownika,
+	•	ograniczeniem lub zablokowaniem możliwości dalszego udziału w aukcjach.
+	•	Rezygnacja z wygranej aukcji jest możliwa wyłącznie po wcześniejszym kontakcie z asystentem platformy i rozpatrywana jest indywidualnie.
+Składając ofertę, użytkownik zobowiązuje się do zapłaty pełnej kwoty końcowej
+(cena wylicytowana + podatek VAT 23% + opłata platformy 2 zł + ewentualne koszty dostawy).
+
+⸻
+
+ℹ️ Informacje dodatkowe
+	•	Każda oferta dotyczy konkretnego lotu i jest prawnie wiążąca.
+	•	Opis stanu towaru znajduje się w szczegółach aukcji.
+	•	Zdjęcia mogą mieć charakter poglądowy.
+	•	Platforma działa zgodnie z obowiązującymi przepisami prawa polskiego i UE.
+</p>
           </div>
         </div>
       </div>
@@ -779,8 +834,17 @@ document.querySelectorAll('[id^="slider-image-"]').forEach(img => {
     <% 
         const currentUserName = user?.name;
         const lastBid = lot.bids?.[lot.bids.length - 1];
-        const winnerName = lastBid?.user?.name || 'Brak ofert';
-        const isWinning = winnerName === currentUserName;
+const rawWinnerName = lastBid?.user?.name || null;
+
+let winnerName = 'Brak ofert';
+
+if (rawWinnerName) {
+  winnerName = rawWinnerName.length > 2
+    ? rawWinnerName[0] + '*'.repeat(rawWinnerName.length - 2) + rawWinnerName[rawWinnerName.length - 1]
+    : rawWinnerName;
+}
+        
+const isWinning = winnerName === currentUserName;
         const winnerColor = isWinning ? '#28a745' : '#dc3545';
       %>
       <p style="font-size: 11px; color: #666;  position: relative;
@@ -844,7 +908,7 @@ document.querySelectorAll('[id^="slider-image-"]').forEach(img => {
   function showBidBlocked(message){
     const el = document.getElementById('bidBlockedMessage');
     if(!el) return;
-    el.textContent = message || BID_BLOCK_MSG;
+    el.innerHTML = message || BID_BLOCK_MSG;
     el.hidden = false;
     el.classList.add('show');
     el.scrollIntoView({ behavior:'smooth', block:'center' });
@@ -898,70 +962,210 @@ function showAutoBidMessage(message) {
             <div id="agreementModal" class="agr-overlay" hidden>
               <div class="agr-card">
                 <div class="agr-header">
-                  <h3>Warunki licytacji</h3>
+
+<h3>
+  Warunki licytacji
+  <span class="agr-hint">— przewiń w dół i potwierdź warunki</span>
+</h3>
                   <button type="button" class="agr-close" aria-label="Zamknij">×</button>
                 </div>
             
-                <div class="agr-body" lang="pl" translate="no">
-                  <!-- SKRÓT (widoczny od razu) -->
-                  <p><strong>Towar</strong> sprzedawany jest w stanie faktycznym („as is”). Opisy/zdjęcia mogą nie obejmować wszystkich wad.</p>
-                  <p><strong>Składając ofertę</strong>, akceptujesz Regulamin i niniejsze zasady oraz zobowiązujesz się zapłacić cenę wylicytowaną + opłaty
-                    (opłata serwisowa, prowizja platformy, ew. podatki/VAT, dostawa/odbiór) w terminie <strong>5 dni</strong>.</p>
-                  <p><strong>Saldo/kaucja/przedautoryzacja</strong> są wymagane; bez wystarczających środków nie wolno licytować.
-                    Platforma może potrącić wymagalne należności z salda konta w granicach prawa.</p>
-                  <p><strong>Zwroty</strong> co do zasady nie są możliwe; wyjątkowe przypadki rozpatruje wyłącznie
-                    <strong>Czat wsparcia BidLis (formularz w serwisie)</strong>. Nie ogranicza to praw konsumenta.</p>
-                
-                  <button type="button" id="toggleFullRules" class="agr-btn agr-btn--light" style="margin:8px 0;"
-                          aria-expanded="false" aria-controls="agreementFull">
-                    📜 Przeczytaj w całości
-                  </button>
-                
-                  <!-- PEŁNY TEKST (rozwijany) -->
-                  <div id="agreementFull" style="display:none;">
-                    <ol>
-                      <li><strong>Definicje.</strong> BidLis („Platforma”); Sprzedawca; Użytkownik/Kupujący; Licytacja online; Lot.</li>
-                      <li><strong>Stan towaru („as is”).</strong> Towary mogą mieć wady/braki/ślady użycia, także niewymienione w opisie; zdjęcia mają charakter poglądowy; brak gwarancji ponad przepisy bezwzględnie obowiązujące.</li>
-                      <li><strong>Udział w licytacji.</strong> Złożenie oferty jest wiążące; najwyższa ważna oferta wygrywa; możliwe wydłużenie czasu (antysniping), rozwiązywanie remisów i anulacje dotknięte oczywistą omyłką/awarią lub naruszeniem zabezpieczeń.</li>
-                      <li><strong>Konto, saldo i zabezpieczenia.</strong> Wymagane aktywne konto i środki; Platforma może wymagać kaucji lub przedautoryzacji karty; zakaz składania ofert bez wystarczających środków lub pozytywnej preautoryzacji.</li>
-                      <li><strong>Płatność i opłaty.</strong> Do zapłaty: (a) cena wylicytowana; (b) opłata serwisowa; (c) prowizja platformy; (d) obowiązujące podatki (w tym VAT); (e) koszty dostawy/odbioru. Termin płatności: <strong>5 dni kalendarzowe</strong> od zakończenia licytacji. Opóźnienia: odsetki ustawowe za opóźnienie i uzasadnione koszty dochodzenia należności; po bezskutecznym wezwaniu możliwe rozwiązanie umowy, obciążenie kosztami, anulacja wygranej i ograniczenie funkcji konta.</li>
-                      <li><strong>Potrącenie i windykacja.</strong> W granicach prawa Platforma może potrącić wymagalne należności z salda, wykorzystać kaucję/przedautoryzację oraz skierować sprawę do windykacji.</li>
-                      <li><strong>Dostawa/Odbiór i ryzyko.</strong> Zasady zgodnie z ofertą; ryzyko przechodzi zgodnie z przepisami i wybranym sposobem wydania; obowiązek terminowego odbioru i poprawnych danych dostawy.</li>
-                      <li><strong>Weryfikacja i bezpieczeństwo.</strong> Możliwa weryfikacja KYC/AML; przy podejrzeniu nadużyć Platforma może ograniczyć funkcjonalność konta lub je zablokować.</li>
-                      <li><strong>Reklamacje/zgodność.</strong> Zgodnie z prawem PL/UE oraz informacjami w ofercie i procedurami serwisu.</li>
-                      <li><strong>Zwroty.</strong> Co do zasady brak zwrotów w licytacjach online; wyjątkowe przypadki wyłącznie przez <strong>Czat wsparcia BidLis</strong>; bez uszczerbku dla praw konsumenta.</li>
-                      <li><strong>Nadużycia i chargebacki.</strong> Platforma może anulować oferty, ograniczyć funkcje lub blokować konta w razie naruszeń prawa/regulaminu, podejrzeń oszustwa lub nadużyć płatniczych. Spory płatnicze Kupujący najpierw kieruje do <strong>Czatu wsparcia BidLis</strong>.</li>
-                      <li><strong>Odpowiedzialność.</strong> Ograniczona w granicach prawa; brak odpowiedzialności za treści Sprzedawców, przerwy techniczne niezawinione, opóźnienia z powodu siły wyższej i utracone korzyści — o ile przepisy nie stanowią inaczej.</li>
-                      <li><strong>Dane i prywatność.</strong> Przetwarzanie danych zgodnie z Polityką Prywatności BidLis, m.in. w celach realizacji transakcji, bezpieczeństwa i przeciwdziałania nadużyciom.</li>
-                      <li><strong>Prawo właściwe i spory.</strong> Prawo polskie oraz prawo UE; w sprawach konsumenckich — właściwość sądów zgodnie z przepisami; w pozostałych — sąd właściwy dla siedziby BidLis.</li>
-                      <li><strong>Zmiany.</strong> Z ważnych przyczyn (np. zmiany przepisów, funkcjonalności) Platforma może zmieniać zasady; nowa wersja obowiązuje od publikacji, z poszanowaniem praw nabytych.</li>
-                      <li><strong>Akceptacja.</strong> Udział w licytacji = akceptacja Regulaminu serwisu BidLis i niniejszych zasad. <em>Wejście w życie:</em> <strong>30.08.2025</strong>.</li>
-                    </ol>
-                
-                    <p class="agr-note">Uwaga: wzorzec handlowy; ostateczne brzmienie wynika z bezwzględnie obowiązujących przepisów i Regulaminu serwisu.</p>
-                  </div>
-                
-                  <!-- AKCEPTACJA -->
+<div class="agr-body" lang="pl" translate="no">
+  <!-- SKRÓT (widoczny od razu) -->
+  <p>
+    <strong>Stan towaru:</strong> Towar jest sprzedawany zgodnie z opisem oferty,
+    z uwzględnieniem wskazanej kategorii stanu oraz ujawnionych wad lub braków.
+    Zdjęcia mogą mieć charakter poglądowy.
+  </p>
+
+  <p>
+    <strong>Składając ofertę</strong>, akceptujesz Regulamin serwisu BidLis oraz niniejsze zasady
+    i zobowiązujesz się do zapłaty 
+
+<strong>pełnej ceny końcowej</strong>
+(cena wylicytowana + podatek VAT 23% + opłata platformy 2 zł + ewentualne koszty dostawy)
+
+    w terminie 
+<strong>5 dni</strong> od zakończenia aukcji.
+  </p>
+
+  <p>
+    <strong>Brak depozytu / salda:</strong> Platforma nie wymaga kaucji, przedautoryzacji karty
+    ani posiadania salda użytkownika w celu udziału w licytacji.
+    Płatność następuje wyłącznie po wygraniu aukcji.
+  </p>
+
+  <p>
+    <strong>Zwroty i reklamacje</strong> przysługują zgodnie z obowiązującymi przepisami prawa
+    oraz zasadami opisanymi w zakładce
+    <a href="/zwroty">Zwroty i reklamacje</a>.
+    Niniejsze zasady nie ograniczają praw konsumenta.
+  </p>
+
+<p>
+  <strong>Opłaty:</strong>
+  Do ceny wylicytowanej zostaną doliczone:
+  <strong>podatek VAT 23%</strong> oraz
+  <strong>opłata serwisowa platformy 2 zł</strong>,
+  widoczne w podsumowaniu płatności.
+<!--
+<button type="button" id="toggleFullRules" class="agr-btn agr-btn--light" style="margin:8px 0;"
+          aria-expanded="false" aria-controls="agreementFull">
+    📜 Przeczytaj w całości
+  </button>
+-->
+</p>
+
+  <!-- PEŁNY TEKST (rozwijany) -->
+  <div id="agreementFull">
+    <ol>
+      <li>
+        <strong>Definicje.</strong>
+        Platforma BidLis („Platforma”); Operator/Sprzedawca;
+        Użytkownik/Kupujący; Aukcja online; Oferta (Lot).
+      </li>
+
+      <li>
+        <strong>Opis i stan towaru.</strong>
+        Stan towaru, jego kompletność oraz ujawnione wady
+        są każdorazowo wskazywane w opisie oferty.
+        Ujawnione cechy lub wady nie stanowią niezgodności towaru z umową
+        w zakresie dopuszczalnym przez prawo.
+        Zdjęcia mają charakter poglądowy.
+      </li>
+
+      <li>
+        <strong>Udział w licytacji.</strong>
+        Złożenie oferty jest wiążące.
+        Aukcję wygrywa najwyższa ważna oferta złożona przed jej zakończeniem.
+        Platforma może stosować mechanizmy anty-sniping
+        (wydłużenie czasu aukcji przy ofertach złożonych tuż przed końcem)
+        oraz anulować oferty lub aukcje w przypadku oczywistych błędów,
+        naruszeń Regulaminu lub problemów technicznych.
+      </li>
+
+      <li>
+        <strong>Konto użytkownika.</strong>
+        Udział w aukcjach wymaga posiadania aktywnego konta użytkownika.
+        Użytkownik odpowiada za działania podejmowane z użyciem swojego konta.
+      </li>
+
+      <li>
+        <strong>Płatność.</strong>
+        Po wygraniu aukcji Kupujący zobowiązany jest do dokonania
+        pełnej płatności za wygraną ofertę
+        w terminie <strong>5 dni kalendarzowych</strong>
+        od zakończenia aukcji.
+        Płatności realizowane są za pośrednictwem
+        zewnętrznego operatora płatności.
+      </li>
+
+      <li>
+        <strong>Brak płatności.</strong>
+        W przypadku braku płatności w wymaganym terminie
+        Platforma może anulować transakcję,
+        ograniczyć lub zablokować możliwość dalszego udziału Użytkownika
+        w aukcjach, zgodnie z Regulaminem serwisu.
+      </li>
+
+      <li>
+        <strong>Dostawa lub odbiór.</strong>
+        Sposób, koszt oraz termin dostawy lub odbioru
+        są określane w opisie oferty.
+        Ryzyko przypadkowej utraty lub uszkodzenia towaru
+        przechodzi na Kupującego zgodnie z obowiązującymi przepisami prawa.
+      </li>
+
+      <li>
+        <strong>Bezpieczeństwo i nadużycia.</strong>
+        Platforma może podejmować działania mające na celu
+        zapobieganie nadużyciom, w tym czasowo ograniczyć funkcjonalność konta
+        lub je zablokować w przypadku podejrzenia naruszeń prawa
+        lub Regulaminu.
+      </li>
+
+      <li>
+        <strong>Reklamacje i prawa konsumenta.</strong>
+        Reklamacje oraz prawa konsumenta realizowane są
+        zgodnie z obowiązującymi przepisami prawa
+        oraz zasadami opisanymi w Regulaminie
+        i zakładce „Zwroty i reklamacje”.
+      </li>
+
+<li>
+  <strong>Opłaty.</strong>
+  Do ceny wylicytowanej w aukcji doliczane są:
+  <ul>
+    <li><strong>podatek VAT w wysokości 23%</strong></li>
+    <li><strong>opłata serwisowa platformy w wysokości 2 zł</strong></li>
+  </ul>
+  Opłaty te są prezentowane w podsumowaniu płatności
+  przed dokonaniem zapłaty.
+</li>
+      <li>
+        <strong>Odpowiedzialność.</strong>
+        Odpowiedzialność Platformy jest ograniczona
+        w zakresie dopuszczalnym przez obowiązujące przepisy prawa
+        i nie narusza bezwzględnych praw konsumenta.
+      </li>
+
+      <li>
+        <strong>Dane osobowe.</strong>
+        Dane osobowe Użytkowników przetwarzane są
+        zgodnie z Polityką prywatności serwisu BidLis,
+        w szczególności w celu realizacji transakcji
+        oraz zapewnienia bezpieczeństwa Platformy.
+      </li>
+
+      <li>
+        <strong>Prawo właściwe.</strong>
+        Do niniejszych zasad zastosowanie ma prawo polskie
+        oraz właściwe przepisy prawa Unii Europejskiej.
+      </li>
+
+      <li>
+        <strong>Akceptacja.</strong>
+        Złożenie oferty w aukcji oznacza akceptację
+        Regulaminu serwisu BidLis oraz niniejszych zasad.
+      </li>
+    </ol>
+
+    <p class="agr-note">
+      Uwaga: niniejsze zasady stanowią skrót najważniejszych informacji.
+      Szczegółowe warunki określa Regulamin serwisu BidLis.
+    </p>
+  </div>
+  <!-- AKCEPTACJA -->
                   <div class="agr-accept">
                     <label>
-                      <input type="checkbox" name="acceptAuctionRules" required>
+<input
+  type="checkbox"
+  id="modalAgreeCheckbox"
+  name="acceptAuctionRules"
+  required
+>
                       Oświadczam, że zapoznałem(-am) się i <strong>akceptuję</strong> Regulamin serwisu BidLis oraz niniejsze zasady licytacji,
                       w tym informacje o opłatach, podatkach i warunkach płatności/zwrotów.
                     </label>
                     <!-- (Opcjonalnie) wersjonowanie -->
                     <input type="hidden" name="rulesVersion" value="2025-08-30">
                   </div>
-                </div>
-              
+
                 <div class="agr-actions">
                   <button type="button" class="agr-btn agr-btn--secondary" id="cancelAgreementBtn">Anuluj</button>
-                  <button type="button" class="agr-btn agr-btn--primary" id="agreeRulesBtn">Akceptuję warunki</button>
+<button
+  type="button"
+  class="agr-btn agr-btn--primary"
+  id="modalAgreeBtn">
+  Akceptuję warunki
+</button>
                 </div>
-              </div>
-            </div>
-          <% } %>
+  </div>
+</div>                
 
 
+</div>
+<% } %>
 
 
 
@@ -1020,7 +1224,7 @@ Szybka oferta <%= lot.currentPrice + lot.minBidStep %> zł
             <div class="share-buttons">
                 <img src="/img/icon-share.png" alt="share-icon" class="share-icon">
         
-                <a href="https://www.instagram.com/" target="_blank" title="Instagram">
+                <a href="https://www.instagram.com/bidlis.pl?igsh=ang5cndhOHF1NzQw&utm_source=qr" target="_blank" title="Instagram">
                   <img src="/img/instagram.png" alt="Instagram" />
                 </a>
                 <a href="https://www.facebook.com/sharer/sharer.php?u=<%= lotUrl %>" target="_blank" title="Facebook">
@@ -1134,10 +1338,15 @@ Szybka oferta <%= lot.currentPrice + lot.minBidStep %> zł
     showBalanceBlocked(cfg.minBalance || 20, cfg.balance || 0, '/payments');
     return false;
   }
-  if (data?.code === 'NO_PAYMENT_METHOD') {
-    showBidBlocked('Aby licytować, dodaj metodę płatności w „Płatności”.');
-    return false;
-  }
+
+if (data?.code === 'NO_PAYMENT_METHOD') {
+  showBidBlocked(
+    'Aby licytować, dodaj metodę płatności w ' +
+    '<a href="/payments" class="bid-link">Płatności</a>.'
+  );
+  return false;
+}
+
   showBidBlocked(BID_BLOCK_MSG);
   return false;
 
@@ -1182,10 +1391,18 @@ Szybka oferta <%= lot.currentPrice + lot.minBidStep %> zł
       const res = await fetch(`/lots/highest-bid/<%= lot._id %>`);
       const data = await res.json();
       const winnerName = data?.user;
+function maskName(name) {
+  if (!name) return '';
+  return name.length > 2
+    ? name[0] + '*'.repeat(name.length - 2) + name[name.length - 1]
+    : name;
+}
 
-      if (winnerEl && winnerName) {
-        winnerEl.innerText = winnerName;
-        if (winnerBlock) {
+if (winnerEl && winnerName) {
+  winnerEl.innerText = maskName(winnerName);
+
+      
+  if (winnerBlock) {
           winnerBlock.className = (winnerName === currentUser)
             ? "winner-green"
             : "winner-red";
@@ -1245,8 +1462,7 @@ Szybka oferta <%= lot.currentPrice + lot.minBidStep %> zł
 
 
 <script>
-  const imageIndexes = {};
-
+const imageIndexes = {};
   function getImages(id) {
     const imgEl = document.getElementById('slider-image-' + id);
     if (!imgEl) return [];
@@ -1258,27 +1474,41 @@ Szybka oferta <%= lot.currentPrice + lot.minBidStep %> zł
     }
   }
 
-  function nextImage(id) {
-    const images = getImages(id);
-    if (!images.length) return;
 
-    imageIndexes[id] = (imageIndexes[id] || 0) + 1;
-    if (imageIndexes[id] >= images.length) imageIndexes[id] = 0;
+function nextImage(id) {
+  const images = getImages(id);
+  if (!images.length) return;
 
-    const imgEl = document.getElementById('slider-image-' + id);
-    if (imgEl) imgEl.src = images[imageIndexes[id]];
-  }
+  imageIndexes[id] = (imageIndexes[id] || 0) + 1;
+  if (imageIndexes[id] >= images.length) imageIndexes[id] = 0;
 
-  function prevImage(id) {
-    const images = getImages(id);
-    if (!images.length) return;
+  const imgEl = document.getElementById('slider-image-' + id);
 
-    imageIndexes[id] = (imageIndexes[id] || 0) - 1;
-    if (imageIndexes[id] < 0) imageIndexes[id] = images.length - 1;
+  // 🔥 preload наступного
+  const nextIndex = (imageIndexes[id] + 1) % images.length;
+  const preloadImg = new Image();
+  preloadImg.src = images[nextIndex];
 
-    const imgEl = document.getElementById('slider-image-' + id);
-    if (imgEl) imgEl.src = images[imageIndexes[id]];
-  }
+  if (imgEl) imgEl.src = images[imageIndexes[id]];
+updateDots(id);
+}
+
+function prevImage(id) {
+  const images = getImages(id);
+  if (!images.length) return;
+
+  imageIndexes[id] = (imageIndexes[id] || 0) - 1;
+  if (imageIndexes[id] < 0) imageIndexes[id] = images.length - 1;
+
+  const imgEl = document.getElementById('slider-image-' + id);
+
+  // 🔥 preload попереднього
+  const prevIndex = (imageIndexes[id] - 1 + images.length) % images.length;
+  const preloadImg = new Image();
+  preloadImg.src = images[prevIndex];
+
+  if (imgEl) imgEl.src = images[imageIndexes[id]];
+}
 </script>
 
 
@@ -1478,73 +1708,260 @@ Szybka oferta <%= lot.currentPrice + lot.minBidStep %> zł
   </script>
 
 <style>
+.agr-hint {
+  font-size: 0.85em;
+  font-weight: normal;
+  color: #777;
+}
+.agr-accept.remind {
+  border-left: 3px solid #f0ad4e;
+  padding-left: 12px;
+}
 
 /* Банер-підказка над кнопками ставок */
+/* ===============================
+   COMMON / HELPERS
+================================ */
 [hidden]{display:none!important;}
-.agree-notice{margin:12px 0;padding:10px 12px;border:1px solid #f3c1c1;background:#fff6f6;border-radius:8px}
-@keyframes agreeFlash{0%,100%{box-shadow:none}50%{box-shadow:0 0 0 3px rgba(255,0,0,.25)}}
-.agree-notice.flash{animation:agreeFlash .6s ease 1}
 
-/* === Ізольована модалка (класи agr-*) === */
-.agr-overlay{
-  position:fixed; inset:0; z-index:100000;
-  display:grid; place-items:center; background:rgba(0,0,0,.45);
+.reminder-error {
+  position: relative; /* щоб псевдо-елемент спрацював */
 }
-.agr-card{
-  width:min(640px,94vw); max-height:90vh;
-  background:#fff; border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,.25);
-  display:flex; flex-direction:column; overflow:hidden;
+
+.reminder-error::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  border: 2px solid red; /* товстий контур зверху/з боків */
+  border-radius: 4px; /* можна підлаштувати під дизайн */
+  pointer-events: none; /* не заважає клікам */
+  box-sizing: border-box;
 }
-.agr-card, .agr-card *{ box-sizing:border-box; } /* щоб нічого не “роз’їжджалось” */
 
-.agr-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #eee}
-.agr-header h3{margin:0;font-size:18px}
-.agr-close{appearance:none;background:none;border:0;font-size:22px;line-height:1;cursor:pointer}
+/* Банер-підказка над кнопками ставок */
+.agree-notice{
+  margin:12px 0;
+  padding:10px 12px;
+  border:1px solid #f3c1c1;
+  background:#fff6f6;
+  border-radius:8px;
+}
+@keyframes agreeFlash{
+  0%,100%{box-shadow:none}
+  50%{box-shadow:0 0 0 3px rgba(255,0,0,.25)}
+}
+.agree-notice.flash{
+  animation:agreeFlash .6s ease 1;
+}
 
-.agr-body{padding:14px 16px;overflow:auto;flex:1}
-.agr-body p{margin:8px 0}
-.agr-body ol{margin:8px 0 0 18px}
-.agr-note{font-size:12px;color:#666;margin-top:8px}
 
+/* ===============================
+   HEADER
+================================ */
+.agr-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:14px 16px;
+  border-bottom:1px solid #e5e7eb;
+}
+.agr-header h3{
+  margin:0;
+  font-size:18px;
+  color:#111827;
+}
+.agr-close{
+  appearance:none;
+  background:none;
+  border:0;
+  font-size:22px;
+  line-height:1;
+  cursor:pointer;
+  color:#6b7280;
+}
+
+/* ===============================
+   BODY / TEXT
+================================ */
+.agr-body{
+  padding:16px;
+  overflow:auto;
+  flex:1;
+
+  font-size:15px;
+  line-height:1.55;
+  color:#1f2937;
+}
+.agr-body p{
+  margin:12px 0;
+}
+.agr-body strong{
+  color:#111827;
+}
+.agr-body ol{
+  margin:12px 0 0 18px;
+}
+.agr-note{
+  font-size:12px;
+  color:#6b7280;
+  margin-top:10px;
+}
+
+/* ===============================
+   READ MORE LINK
+================================ */
+.agr-btn--light{
+  background:none;
+  border:0;
+  padding:6px 0;
+  color:#2563eb;
+  font-weight:600;
+  font-size:14px;
+  text-decoration:underline;
+  justify-content:flex-start;
+  cursor:pointer;
+}
+
+/* ===============================
+   ACCEPT CHECKBOX
+================================ */
+.agr-accept{
+  padding:14px 16px;
+  background:#f9fafb;
+  border-top:1px solid #e5e7eb;
+}
+.agr-accept label{
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  font-size:14px;
+  line-height:1.45;
+  color:#111827;
+  cursor:pointer;
+}
+.agr-accept input[type="checkbox"]{
+  margin-top:3px;
+  transform:scale(1.1);
+}
+
+/* ===============================
+   ACTIONS / FOOTER
+================================ */
 .agr-actions{
-  position:sticky; bottom:0; display:flex; gap:10px;
-  padding:12px 16px; border-top:1px solid #eee; background:#fff; justify-content:flex-end;
-}
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
 
+  padding:14px 16px;
+  background: transparent;          /* ⬅ ПОВНІСТЮ ПРОЗОРО */
+  border-top:1px solid #e5e7eb;      /* легка лінія */
+}
+/* ===============================
+   BUTTONS (BASE)
+================================ */
 .agr-btn{
-  appearance:none; display:inline-flex; align-items:center; justify-content:center;
-  padding:10px 14px; border-radius:8px; border:1px solid transparent; cursor:pointer; line-height:1.2;
-  font:inherit; text-decoration:none; user-select:none;
+  appearance:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+
+  padding:12px 22px;
+  min-width:140px;
+
+  border-radius:10px;
+  border:1px solid transparent;
+  cursor:pointer;
+
+  font:inherit;
+  font-weight:600;
+  line-height:1.2;
+
+  text-decoration:none;
+  user-select:none;
+  transition:
+    background .2s ease,
+    border .2s ease,
+    transform .05s ease;
 }
-.agr-btn--primary{background:#003366;color:#fff}
-.agr-btn--light{background:#f5f5f5;color:#111}
-.btn-rules {
-    background-color: white !important;
-    color: black !important;
-    border: 3px solid green !important;
-    padding: 10px 20px;
-    border-radius: 6px;
-    font-weight: bold;
-    cursor: pointer;
-    font-size: 15px;
+.agr-btn:active{
+  transform:translateY(1px);
 }
 
-.btn-rules:hover {
-    background-color: #f5f5f5 !important;
+/* PRIMARY */
+.agr-btn--primary{
+  background:#1e3a8a;
+  color:#fff;
+}
+.agr-btn--primary:hover{
+  background:#1e40af;
 }
 
-/* Ефект миготіння */
-.flash {
-    animation: flashAnim 0.7s ease-in-out 2;
+/* SECONDARY */
+.agr-btn--secondary{
+  background:#fff;
+  color:#374151;
+  border:1px solid #d1d5db;
+}
+.agr-btn--secondary:hover{
+  background:#f3f4f6;
 }
 
-@keyframes flashAnim {
-    0%, 100% { background-color: white; }
-    50% { background-color: #d4edda; }
+
+/* ===============================
+   MODAL OVERLAY
+================================ */
+.agr-overlay{
+  position: fixed;
+  inset:0;
+  z-index:100000;
+  display:grid;
+  place-items:center;
+  background: rgba(0,0,0,.45);
+  padding: 20px; /* Відступи зверху/знизу */
+  box-sizing: border-box;
 }
+
+/* ===============================
+   MODAL CARD
+================================ */
+.agr-card{
+  width:100%;
+  max-width:640px;
+  max-height: calc(100% - 40px); /* відступ зверху/знизу */
+  background:#fff;
+  border-radius:12px;
+  box-shadow:0 20px 60px rgba(0,0,0,.25);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  box-sizing:border-box;
+}
+
+/* ===============================
+   MOBILE FIX
+================================ */
 @media (max-width:768px){
-  .agr-actions{justify-content:center; flex-wrap:wrap}
+  .agr-actions{
+    flex-direction: column-reverse;
+    gap:8px;
+  }
+  .agr-btn{
+    width:100%;
+  }
 }
+
+
+@media (max-width:768px){
+  .agr-card{
+    max-height: calc(100dvh - 32px);
+    width: 100%;
+    max-width: calc(100vw - 40px); /* ⬅ враховує padding overlay */
+    margin: 0 auto;
+  }
+}
+
+
 
 @media (max-width: 768px) {
 
@@ -1708,6 +2125,49 @@ Szybka oferta <%= lot.currentPrice + lot.minBidStep %> zł
     50% { opacity: 0.2; }
     100% { opacity: 1; }
 }
+
+/* === FIX: центрування agree-notice === */
+.agree-notice{
+  max-width: 640px;        /* як модалка — виглядає професійно */
+  margin: 12px auto;       /* ⬅ ЦЕНТР */
+  box-sizing: border-box;
+}
+@media (max-width:768px){
+  .agree-notice{
+    width: 94vw;
+  }
+}
+
+/* === HARD FIX: центр незалежно від батька === */
+.agree-notice{
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 640px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* ===============================
+   MOBILE MODAL TEXT FIX
+   тільки для телефону
+================================ */
+@media (max-width: 768px){
+
+  .agr-card{
+    height: auto;
+    max-height: calc(100dvh - 40px);
+  }
+
+  .agr-body{
+    flex: 1 1 auto;
+    overflow-y: auto;
+    min-height: 0; /* 🔴 КРИТИЧНО */
+  }
+
+}
+
+
 </style>
 
 <!-- Кнопка "вгору" -->
@@ -1826,18 +2286,31 @@ Szybka oferta <%= lot.currentPrice + lot.minBidStep %> zł
 .lot-meta .tag-value.grey {
   color: #555;
 }
-    .lot-image-slider {
-    position: relative;
-    width: 100%;
-    height: auto;
-  }
-  
-  .lot-image-slider img {
-    width: 100%;
-    border-radius: 10px;
-    object-fit: cover;
-    display: block;
-  }
+
+.lot-image-slider {
+  position: relative;
+  width: 100%;
+  max-width: 600px;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  background: #f8f8f8;
+  overflow: hidden;
+}
+
+.lot-image-slider img {
+  position: absolute; /* 🔥 ключ */
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%); /* центр */
+
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+
+  object-fit: contain;
+}
+
   
   .slider-btn {
     position: absolute;
@@ -1997,7 +2470,121 @@ Szybka oferta <%= lot.currentPrice + lot.minBidStep %> zł
     display: block;
   }
 }
+
+
+/* ===============================
+   GLOBAL HORIZONTAL SCROLL FIX
+   тільки мобільні
+================================ */
+@media (max-width: 768px){
+
+  html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  /* контейнер лоту не ширше екрану */
+  .lot-container {
+    padding-left: 16px;
+    padding-right: 16px;
+    box-sizing: border-box;
+  }
+
+  /* кнопки слайдера НЕ виходять за край */
+  .slider-btn.prev {
+    left: 6px;
+  }
+  .slider-btn.next {
+    right: 6px;
+  }
+
+  /* fullscreen modal — без 100vw */
+  .fullscreen-modal {
+    width: 100%;
+  }
+
+}
+
+/* ===============================
+   MOBILE FIX — BID INPUT + BUTTON ALIGN
+   тільки телефон
+================================ */
+@media (max-width: 768px){
+
+  /* ОДНАКОВА ВИСОТА */
+  #bidForm input[type="number"],
+  #bidForm button,
+  #autoBidForm input[type="number"],
+  #autoBidForm button {
+    height: 48px;              /* 🔴 КЛЮЧОВЕ */
+    box-sizing: border-box;
+  }
+
+  /* Забираємо різницю через line-height */
+  #bidForm input[type="number"],
+  #autoBidForm input[type="number"] {
+    line-height: 48px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  /* Кнопки — без зсуву */
+  #bidForm button,
+  #autoBidForm button {
+    line-height: 1;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+}
+/* ===============================
+   GLOBAL HORIZONTAL SCROLL FIX
+   тільки мобільні
+================================ */
+@media (max-width: 768px){
+
+  html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  /* контейнер лоту не ширше екрану */
+  .lot-container {
+    padding-left: 16px;
+    padding-right: 16px;
+    box-sizing: border-box;
+  }
+
+  /* кнопки слайдера НЕ виходять за край */
+  .slider-btn.prev {
+    left: 6px;
+  }
+  .slider-btn.next {
+    right: 6px;
+  }
+
+  /* fullscreen modal — без 100vw */
+  .fullscreen-modal {
+    width: 100%;
+  }
+
+}
+
+/* ===============================
+   MOBILE FIX — TRUE ALIGN
+   тільки телефон
+================================ */
+@media (max-width: 768px){
+
+  #bidForm,
+  #autoBidForm {
+    align-items: baseline !important; /* 🔴 КЛЮЧ */
+  }
+
+}
+
 </style>
+
 
 <script>
   function scrollCarousel(direction) {
@@ -2025,56 +2612,11 @@ Szybka oferta <%= lot.currentPrice + lot.minBidStep %> zł
 </script>
 
 
-<script>
-  (function(){
-    const modal = document.getElementById('agreementModal');
-    const showBtn = document.getElementById('showAgreementModal');
-    const closeBtn = modal ? modal.querySelector('.agr-close') : null;   // ← оновлено
-    const cancelBtn = document.getElementById('cancelAgreementBtn');
-    const toggleFull = document.getElementById('toggleFullRules');
-    const fullBox = document.getElementById('agreementFull');
-    const agreeBtn = document.getElementById('agreeRulesBtn');
-    const agreeCheckbox = document.getElementById('agreeCheckbox');
-    const notice = document.getElementById('agreeNotice');
-    const lotId = "<%= lot._id %>";
-  
-    function openModal(){ if(!modal) return; modal.hidden=false; document.documentElement.style.overflow='hidden'; document.body.style.overflow='hidden'; }
-    function closeModal(){ if(!modal) return; modal.hidden=true; document.documentElement.style.overflow=''; document.body.style.overflow=''; }
-  
-    if (modal) modal.hidden = true;
-    if (notice) notice.hidden = true;
-  
-    if (showBtn) showBtn.addEventListener('click', openModal);
-    if (closeBtn) closeBtn.addEventListener('click', closeModal);
-    if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
-    if (modal) modal.addEventListener('click', (e)=>{ if (e.target === modal) closeModal(); });
-  
-    if (toggleFull && fullBox){
-      toggleFull.addEventListener('click', ()=>{
-        const shown = fullBox.style.display !== 'none';
-        fullBox.style.display = shown ? 'none' : 'block';
-        toggleFull.textContent = shown ? '📜 Przeczytaj w całości' : '▼ Schowaj pełny tekst';
-      });
-    }
-  
-    if (agreeBtn){
-      agreeBtn.addEventListener('click', async ()=>{
-        try {
-          const r = await fetch(`/agreements/<%= lot._id %>`, { method:'POST', headers:{ 'Accept':'application/json' } });
-          const j = await r.json().catch(()=> ({}));
-          if (!r.ok || !j?.success) throw new Error('save_failed');
 
-          if (agreeCheckbox) agreeCheckbox.checked = true;
-          if (notice) notice.hidden = true;
-          closeModal();
-        } catch (_) {
-          alert('Nie udało się zapisać akceptacji. Spróbuj ponownie.');
-        }
-      });
-    }
-  })();
-  </script>
-  
+
+
+
+
   
 
 <script>
@@ -2375,7 +2917,10 @@ Szybka oferta <%= lot.currentPrice + lot.minBidStep %> zł
         await reloadFromServer();
         if (state.cfg.requirePaymentMethod && !state.cfg.hasPaymentMethod) {
           e.preventDefault();
-          showBlocked('Aby licytować, dodaj metodę płatności w „Płatności”.');
+showBlocked(
+  'Aby licytować, dodaj metodę płatności w ' +
+  '<a href="/payments" class="bid-link">Płatności</a>.'
+);
           return false;
         }
       }
@@ -2422,3 +2967,171 @@ Szybka oferta <%= lot.currentPrice + lot.minBidStep %> zł
     })();
   </script>
   
+<script>
+  const LOT_ID = "<%= lot._id %>";
+  const CURRENT_USER = "<%= user?.name || '' %>";
+
+  let lastPrice = Number("<%= lot.currentPrice %>");
+
+  async function refreshLotLive() {
+    try {
+      const res = await fetch(`/lots/live/${LOT_ID}`, {
+        headers: { 'Accept': 'application/json' }
+      });
+      if (!res.ok) return;
+
+      const data = await res.json();
+
+      // === PRICE ===
+      if (typeof data.currentPrice === 'number' && data.currentPrice !== lastPrice) {
+        lastPrice = data.currentPrice;
+
+        document.querySelectorAll('.current-price')
+          .forEach(el => el.innerText = `${data.currentPrice} zł`);
+
+        // quick bid
+        const quickInput = document.getElementById('quickBidAmount');
+        const quickBtn = document.getElementById('quickSubmitBtn');
+        if (quickInput && quickBtn) {
+          const next = data.currentPrice + <%= lot.minBidStep %>;
+          quickInput.value = next;
+          quickBtn.innerText = `Szybka oferta ${next} zł`;
+        }
+      }
+
+      // === WINNER ===
+
+function maskName(name) {
+  if (!name) return '';
+  return name.length > 2
+    ? name[0] + '*'.repeat(name.length - 2) + name[name.length - 1]
+    : name;
+}
+
+if (data.winnerName) {
+  const winnerEl = document.getElementById('winnerName');
+  const winnerBlock = document.getElementById('winnerBlock');
+
+  const maskedName = maskName(data.winnerName);
+
+  if (winnerEl && winnerEl.innerText !== maskedName) {
+    winnerEl.innerText = maskedName;      
+    winnerBlock.className =
+            (data.winnerName === CURRENT_USER)
+              ? 'winner-green'
+              : 'winner-red';
+        }
+      }
+
+    } catch (e) {
+      console.error('LIVE ERROR', e);
+    }
+  }
+
+  setInterval(refreshLotLive, 1000);
+</script>
+
+
+
+
+
+
+
+
+
+<script>
+(function(){
+  const modal = document.getElementById('agreementModal');
+  const showBtn = document.getElementById('showAgreementModal');
+  const closeBtn = modal ? modal.querySelector('.agr-close') : null;
+  const cancelBtn = document.getElementById('cancelAgreementBtn');
+  const agreeBtn = document.getElementById('modalAgreeBtn'); // кнопка “Прийняти”
+  const modalCheckbox = document.getElementById('modalAgreeCheckbox'); // видимий чекбокс у модалці
+  const hiddenCheckbox = document.getElementById('agreeCheckbox'); // прихований чекбокс для ставок
+  const notice = document.getElementById('agreeNotice');
+  const lotId = "<%= lot._id %>";
+
+  function openModal() {
+    if(!modal) return;
+    modal.hidden = false;
+    document.documentElement.style.overflow='hidden';
+    document.body.style.overflow='hidden';
+  }
+  function closeModal() {
+    if(!modal) return;
+    modal.hidden = true;
+    document.documentElement.style.overflow='';
+    document.body.style.overflow='';
+  }
+
+  if (modal) modal.hidden = true;
+  if (notice) notice.hidden = true;
+
+  if (showBtn) showBtn.addEventListener('click', () => {
+    // синхронізуємо стан галочок при відкритті
+    modalCheckbox.checked = hiddenCheckbox.checked;
+    updateAgreeBtn();
+    openModal();
+  });
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+  if (modal) modal.addEventListener('click', (e)=>{ if (e.target === modal) closeModal(); });
+
+  // --- Функція контролю кнопки ---
+  function updateAgreeBtn() {
+    agreeBtn.disabled = !modalCheckbox.checked;
+    agreeBtn.style.opacity = modalCheckbox.checked ? '1' : '0.6';
+    agreeBtn.style.cursor = modalCheckbox.checked ? 'pointer' : 'not-allowed';
+  }
+
+  updateAgreeBtn();
+
+  // --- Зміна стану при кліку на галочку модалки ---
+  modalCheckbox.addEventListener('change', () => {
+    updateAgreeBtn();
+  });
+
+  // --- Пульс/нагадування ---
+  const acceptBox = agreeBtn.closest('.agr-accept');
+  if (acceptBox) {
+    setInterval(() => {
+      if (!modalCheckbox.checked) acceptBox.classList.add('remind');
+      else acceptBox.classList.remove('remind');
+    }, 1200);
+  }
+
+  // --- Прийняття правил ---
+  agreeBtn.addEventListener('click', async () => {
+    if (!modalCheckbox.checked) return;
+
+    try {
+      const res = await fetch(`/agreements/${lotId}`, {
+        method:'POST',
+        headers:{ 'Accept':'application/json' }
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) throw new Error('save_failed');
+
+      // 🔹 Синхронізація обох чекбоксів
+      modalCheckbox.checked = true;
+      hiddenCheckbox.checked = true;
+      updateAgreeBtn();
+
+      if (notice) notice.hidden = true;
+      closeModal();
+
+      // Активуємо кнопку ставок
+      const bidButton = document.getElementById('bidButton'); // заміни на свій ID
+      if (bidButton) {
+        bidButton.disabled = false;
+        bidButton.style.opacity = '1';
+        bidButton.style.cursor = 'pointer';
+      }
+
+    } catch (_) {
+      alert('Nie udało się zapisać akceptacji. Spróbuj ponownie.');
+    }
+  });
+
+})();
+</script>

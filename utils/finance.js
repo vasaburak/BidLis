@@ -6,7 +6,7 @@ function computeFinancials({
   deliveryRevenue,    // сума totals.deliveryFee
   invoiceCount,       // кількість інвойсів
   cogsSum = 0,        // собівартість, якщо зберігаєте (invoice.costOfGoods чи lot.purchasePrice); інакше 0
-  commissionRate = 0.15,
+  commissionRate = 0.8,
   serviceFeePerInvoice = 2,
   profitTaxRate = 0.19,
   vatRate = 0.23,

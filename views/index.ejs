@@ -1,4 +1,8 @@
+
+
 <%- include('partials/header') %>
+<%- include('partials/favicon') %>
+
 <body class="homepage">
 
   <div id="sideMenu">
@@ -68,10 +72,7 @@
   <!-- wrap для індикатора -->
   <div class="rvx-super-wrap">
     <div class="rvx-super-strip" id="rvxSuperStrip">
-      <% lots
-        .filter(l => l.group === 'super')
-        .slice(0, 10) // показуємо максимум 10
-        .forEach(lot => { %>
+<% superLots.forEach(lot => { %>
           <article class="rvx-super-card">
             <div class="rvx-super-media">
               <img src="<%= lot.images?.[0] %>" alt="Zdjęcie: <%= lot.title %>" loading="lazy">
@@ -237,7 +238,213 @@ function updateCountdowns() {
 
   
 }
+
+
 </style>
+
+<!-- ======= HOME SLIDESHOW ======= -->
+<section class="home-slideshow">
+  <div class="home-slideshow-container">
+
+<div class="slide active" style="background-image: url('/img/slide1.jpg');">
+<!--   
+   <div class="slide-caption">
+        <h2>Nowości tygodnia</h2>
+        <p>Sprawdź najnowsze aukcje w BidLis</p>
+      </div>
+-->    
+</div>
+
+
+<div class="slide" style="background-image: url('/img/slide2.jpg');">
+<!--   
+   <div class="slide-caption">
+        <h2>Specjalne promocje</h2>
+        <p>Wygrywaj jeszcze taniej!</p>
+      </div>
+-->   
+ </div>
+
+<div class="slide" style="background-image: url('/img/slide3.jpg');">
+     <!--
+ <div class="slide-caption">
+        <h2>Ważne informacje</h2>
+        <p>Śledź aktualności platformy</p>
+      </div>
+-->
+    </div>
+
+  </div>
+</section>
+
+<style>
+
+/* ===== HOME SLIDESHOW ===== */
+
+.home-slideshow {
+  width: 100%;
+  margin: 60px 0;
+}
+
+.home-slideshow-container {
+  position: relative;
+  width: 100%;
+  max-width: 1200px;
+  aspect-ratio: 16 / 6;   /* ключ! адаптивна висота */
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #000;       /* якщо фото дуже вузьке */
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  background-size: contain;      /* тепер фото повністю видно */
+  background-position: center;
+  background-repeat: no-repeat;
+  background-color: #000;        /* фон якщо будуть поля */
+}
+
+.slide.active {
+  opacity: 1;
+  z-index: 2;
+}
+
+.slide-caption {
+  position: absolute;
+  bottom: 40px;
+  left: 40px;
+  background: rgba(0,0,0,0.55);
+  color: #fff;
+  padding: 20px 25px;
+  border-radius: 10px;
+  max-width: 500px;
+}
+
+/* ===== СТРІЛКИ ===== */
+
+.slide-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(0,0,0,0.5);
+  color: #fff;
+  border: none;
+  font-size: 28px;
+  padding: 10px 14px;
+  cursor: pointer;
+  border-radius: 50%;
+  z-index: 20;
+}
+
+.slide-arrow.left {
+  left: 15px;
+}
+
+.slide-arrow.right {
+  right: 15px;
+}
+
+.slide-arrow:hover {
+  background: rgba(0,0,0,0.8);
+}
+
+/* ===== MOBILE ===== */
+
+@media (max-width: 768px) {
+
+  .home-slideshow-container {
+    aspect-ratio: 16 / 6;  /* залишаємо ту ж пропорцію */
+  }
+
+  .slide {
+    background-size: cover;   /* ГОЛОВНЕ */
+  }
+
+  .slide-caption {
+    bottom: 15px;
+    left: 15px;
+    padding: 12px;
+    max-width: 85%;
+  }
+}
+
+</style>
+
+<script>
+(function(){
+
+  const slides = document.querySelectorAll('.slide');
+  if (!slides.length) return;
+
+  let current = 0;
+  let autoInterval = null;
+  let pauseTimeout = null;
+
+  const AUTO_DELAY = 4000;      // 4 секунди
+  const MANUAL_PAUSE = 30000;   // 30 секунд
+
+  function showSlide(index){
+    slides.forEach(s => s.classList.remove('active'));
+    slides[index].classList.add('active');
+  }
+
+  function nextSlide(){
+    current = (current + 1) % slides.length;
+    showSlide(current);
+  }
+
+  function prevSlide(){
+    current = (current - 1 + slides.length) % slides.length;
+    showSlide(current);
+  }
+
+  function startAuto(){
+    autoInterval = setInterval(nextSlide, AUTO_DELAY);
+  }
+
+  function stopAuto(){
+    clearInterval(autoInterval);
+  }
+
+  function manualControl(direction){
+    stopAuto();
+    clearTimeout(pauseTimeout);
+
+    if(direction === 'next') nextSlide();
+    if(direction === 'prev') prevSlide();
+
+    pauseTimeout = setTimeout(() => {
+      startAuto();
+    }, MANUAL_PAUSE);
+  }
+
+  // === Створюємо стрілки ===
+  const container = document.querySelector('.home-slideshow-container');
+
+  const prevBtn = document.createElement('button');
+  prevBtn.innerHTML = '❮';
+  prevBtn.className = 'slide-arrow left';
+
+  const nextBtn = document.createElement('button');
+  nextBtn.innerHTML = '❯';
+  nextBtn.className = 'slide-arrow right';
+
+  container.appendChild(prevBtn);
+  container.appendChild(nextBtn);
+
+  prevBtn.addEventListener('click', () => manualControl('prev'));
+  nextBtn.addEventListener('click', () => manualControl('next'));
+
+  showSlide(current);
+  startAuto();
+
+})();
+</script>
+
 
 <!-- ======= OPINIE KLIENTÓW ======= -->
 <section class="rvx-reviews" id="opinie">

@@ -118,8 +118,18 @@ const _shippingService = (typeof shippingService !== 'undefined' ? shippingServi
     <input type="hidden" name="notes" value="<%= _notes %>">
     <input type="hidden" name="shippingService" value="<%= _shippingService %>">
 
+
     <button type="submit" class="confirm-button">✅ Potwierdź i przejdź do płatności</button>
+<div id="payment-element" style="margin-top:20px;"></div>
+
+<button id="confirmPaymentBtn" class="confirm-button" style="display:none">
+  Zapłać
+</button>
+
+<div id="payment-message" style="margin-top:15px;color:red;"></div>
+
   </form>
 </div>
+
 
 <%- include('partials/footer') %>

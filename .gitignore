@@ -1,7 +1,19 @@
-node_modules
+node_modules/
 .env
 .env*
-uploads
-.DS_Store
-npm-debug.log
 
+# system
+.DS_Store
+
+# logs
+npm-debug.log*
+*.log
+
+# temp / data
+emails.csv
+
+# uploads / dynamic files
+public/reports/
+public/receipts/
+uploads/
+config/payu.config.js

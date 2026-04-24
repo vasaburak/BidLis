@@ -25,14 +25,14 @@ const invoiceSchema = new Schema({
   paymentMethod: { type: String, default: '' },
   paymentMethodType: {
     type: String,
-    enum: ['blik', 'card', 'paypal', 'cash', 'other'],
+    enum: ['blik', 'card', 'przelew', 'cash', 'other'],
     default: 'other'
   },
   paymentDetails: {
     // ⚠️ у вкладених схемах поле "type" задаємо як { type: String }
     type: {
       type: String,
-      enum: ['card', 'paypal', 'blik', 'cash', 'other'],
+      enum: ['card', 'przelew', 'blik', 'cash', 'other'],
       default: 'other'
     },
     maskedInfo:   { type: String, default: '' },

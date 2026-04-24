@@ -1,4 +1,4 @@
-<%- include('../partials/header') %>
+\<%- include('../partials/header') %>
 
 <style>
     @media (min-width: 769px) {
@@ -76,20 +76,24 @@ body {
   <div class="order-box">
     <h2>Podsumowanie zamówienia <span class="emoji">🧾</span></h2>
 
-    <% const serviceFee = 2; %>
-    <% const delivery = lot.deliveryDetails || {}; %>
-    <% const commission = parseFloat((lot.currentPrice * 0.15).toFixed(2)); %>
-    <% const debtAmount = Number(typeof totalDebt !== 'undefined' ? totalDebt : 0); %>
-    <% const total = (lot.currentPrice + (delivery.price || 0) + commission + serviceFee + debtAmount).toFixed(2); %>
+<% const serviceFee = 2; %>
+<% const delivery = lot.deliveryDetails || {}; %>
+
+<% const baseAmount = lot.currentPrice + (delivery.price || 0) + serviceFee; %>
+<% const vat = parseFloat((baseAmount * 0.23).toFixed(2)); %>
+
+<% const debtAmount = Number(typeof totalDebt !== 'undefined' ? totalDebt : 0); %>
+
+<% const total = (baseAmount + vat + debtAmount).toFixed(2); %>
 
     <p><span class="emoji">🏷️</span><span>Tytuł:</span> <%= lot.title %></p>
     <p><span class="emoji">#️⃣</span><span>Numer licytacji:</span> <%= lot.lotNumber %></p>
     <p><span class="emoji">🏆</span><span>Zwycięzca:</span> <%= lot.winner?.name || 'Nieznany' %></p>
     <p><span class="emoji">⏰</span><span>Data zakończenia:</span> <%= lot.endTime.toLocaleString('pl-PL') %></p>
     <p><span class="emoji">🔧</span><span>Opłata serwisowa:</span> <%= serviceFee.toFixed(2) %> zł</p>
-    <p><span class="emoji">💰</span><span>Cena:</span> <%= lot.currentPrice %> zł</p>
+    <p><span class="emoji">💰</span><span>Cena towaru (netto):</span> <%= lot.currentPrice %> zł</p>
     <p><span class="emoji">🚚</span><span>Dostawa:</span> <%= delivery.price || 0 %> zł (<%= delivery.service || 'brak' %>)</p>
-    <p><span class="emoji">🧾</span><span>Komisja (15%):</span> <%= commission %> zł</p>
+<p><span class="emoji">🧾</span><span>VAT 23%:</span> <%= vat %> zł</p>
    
    
     <% if (debtAmount > 0) { %>
@@ -124,16 +128,20 @@ body {
 
     <p class="total-line">Do zapłaty: <span><%= total %> zł</span> <span class="emoji">✅</span></p>
 
-    <form action="/choose-payment/<%= lot._id %>" method="GET">
-      <% if (debtAmount > 0) { %>
-        <input type="hidden" name="debtAmount" value="<%= debtAmount.toFixed(2) %>">
-      <% } %>
-      <% debts.forEach(debt => { %>
-        <input type="hidden" name="includedDebts" value="<%= debt._id %>">
-      <% }); %>
 
-      <button type="submit" class="pay-btn">Potwierdź i zapłać <span class="emoji">💳</span></button>
-    </form>
+
+<button id="payBtn" class="pay-btn">
+  Potwierdź i zapłać 💳
+</button>
+
+<div id="payment-element" style="margin-top:20px;"></div>
+<button id="confirmPaymentBtn" class="pay-btn" style="display:none">
+  Zapłać
+</button>
+<div id="payment-message" style="margin-top:15px;color:red;"></div>
+
+
+
   </div>
 </main>
 <script>
@@ -174,4 +182,144 @@ footer {
   }
 </script>
 
+
 <%- include('../partials/footer') %>
+
+
+
+
+
+
+
+<script src="https://js.stripe.com/v3/"></script>
+
+<script>
+function resetPaymentUI() {
+  const payBtn = document.getElementById('payBtn');
+  const confirmBtn = document.getElementById('confirmPaymentBtn');
+  const paymentElementDiv = document.getElementById('payment-element');
+
+  if (paymentElementDiv) {
+    paymentElementDiv.innerHTML = '';
+  }
+
+  if (confirmBtn) {
+    confirmBtn.disabled = false;
+    confirmBtn.style.display = 'none';
+    confirmBtn.innerText = 'Zapłać';
+  }
+
+  if (payBtn) {
+    payBtn.disabled = false;
+    payBtn.style.display = 'block';
+    payBtn.innerText = 'Potwierdź i zapłać 💳';
+  }
+}
+let stripe;
+let elements;
+
+document.addEventListener('DOMContentLoaded', () => {
+  // 🔥 HARD RESET UI (ОБОВʼЯЗКОВО)
+  const payBtn = document.getElementById('payBtn');
+  const confirmBtn = document.getElementById('confirmPaymentBtn');
+  const paymentElementDiv = document.getElementById('payment-element');
+  const messageDiv = document.getElementById('payment-message');
+
+  if (payBtn) {
+    payBtn.disabled = false;
+    payBtn.style.display = 'block';
+    payBtn.innerText = 'Potwierdź i zapłać 💳';
+  }
+
+  if (confirmBtn) {
+    confirmBtn.disabled = false;
+    confirmBtn.style.display = 'none';
+    confirmBtn.innerText = 'Zapłać';
+  }
+
+  if (paymentElementDiv) {
+    paymentElementDiv.innerHTML = '';
+  }
+
+  if (messageDiv) {
+    messageDiv.innerText = '';
+  }
+
+  // ✅ INIT STRIPE
+
+  stripe = Stripe(
+    'pk_live_51SwQmC62wvgmiTDQnFKjCtRdakYfGOpBUUreW56WCX7llQ0VngyHaG0JtPTHHCXugQCcz9pguRgYp8ODE15STsRY00HdzbACue',
+    { locale: 'pl' }
+  );
+
+  // 1️⃣ Клік: створюємо PaymentIntent і показуємо форму
+  payBtn.addEventListener('click', async () => {
+    payBtn.disabled = true;
+    payBtn.innerText = '⏳ Przetwarzanie...';
+
+    try {
+      const res = await fetch('/stripe/create-payment/<%= lot._id %>', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+
+      const data = await res.json();
+      if (!data.clientSecret) {
+        throw new Error('Brak clientSecret');
+      }
+
+      elements = stripe.elements({
+        clientSecret: data.clientSecret,
+        appearance: { theme: 'stripe' }
+      });
+
+      const paymentElement = elements.create('payment');
+      paymentElement.mount('#payment-element');
+
+      payBtn.style.display = 'none';
+      confirmBtn.style.display = 'block';
+
+    } catch (err) {
+      messageDiv.innerText = 'Błąd płatności';
+      payBtn.disabled = false;
+      payBtn.innerText = 'Potwierdź i zapłać 💳';
+    }
+  });
+
+
+confirmBtn.addEventListener('click', async () => {
+  confirmBtn.disabled = true;
+  confirmBtn.innerText = '⏳ Przetwarzanie...';
+
+  let finished = false;
+
+  const cancelTimeout = setTimeout(() => {
+    if (!finished) {
+      document.getElementById('payment-message').innerText =
+        'Płatność anulowana. Wybierz inną metodę.';
+      resetPaymentUI(); // 🔥 ОСЬ ЦЕ
+    }
+  }, 6000);
+
+  const result = await stripe.confirmPayment({
+    elements,
+    redirect: 'if_required'
+  });
+
+  if (result.error) {
+    clearTimeout(cancelTimeout);
+    document.getElementById('payment-message').innerText =
+      result.error.message;
+    resetPaymentUI();
+    return;
+  }
+
+
+if (result.paymentIntent?.status === 'succeeded') {
+  window.location.href = `/payment-success/<%= lot._id %>`;
+}
+
+});
+
+});
+</script>

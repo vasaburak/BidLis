@@ -1,37 +1,123 @@
 <%- include('../partials/header') %>
+
 <main class="legal-page container">
   <h1>Zwroty i reklamacje – BidLis.pl</h1>
   <p class="legal-meta">Ostatnia aktualizacja: <%= updatedAt %></p>
 
   <h2>1. Model sprzedaży</h2>
-  <p>Sprzedawcą wszystkich ofert na BidLis.pl jest <b>BidLis sp. z o.o.</b>. Nie prowadzimy marketplace’u z wystawcami zewnętrznymi.</p>
-  
+  <p>
+    Sprzedawcą wszystkich ofert dostępnych w Serwisie BidLis.pl jest
+    <b><%= settings.companyName || 'Vasyl Buriachynskyi, prowadzący działalność gospodarczą pod firmą BidLis' %></b>.
+    Serwis nie prowadzi marketplace’u z udziałem sprzedawców zewnętrznych.
+  </p>
+
   <h2>2. Odstąpienie od umowy (konsument)</h2>
   <ol>
-    <li>Dla sprzedaży na odległość konsument ma prawo odstąpić od umowy w ciągu 14 dni od otrzymania rzeczy, z ustawowymi wyjątkami (m.in. rzeczy nieprefabrykowane, szybko psujące się, zapieczętowane po otwarciu, nagrania/oprogramowanie po rozpakowaniu, świadczenia spersonalizowane).</li>
-    <li>W razie odstąpienia zwracamy płatność niezwłocznie, nie później niż 14 dni od otrzymania oświadczenia, z zastrzeżeniem prawa wstrzymania zwrotu do momentu otrzymania rzeczy lub dowodu jej odesłania. Zwrot co do zasady tą samą metodą.</li>
+    <li>
+      Konsumentowi przysługuje prawo odstąpienia od umowy zawartej na odległość
+      w terminie <b>14 dni</b> od dnia otrzymania towaru,
+      zgodnie z obowiązującymi przepisami prawa.
+    </li>
+    <li>
+      Prawo odstąpienia nie przysługuje w przypadkach przewidzianych ustawą,
+      w szczególności dotyczących:
+      towarów wykonywanych na zamówienie,
+      szybko psujących się,
+      dostarczanych w zapieczętowanym opakowaniu po jego otwarciu,
+      a także innych świadczeń wskazanych w przepisach.
+    </li>
+    <li>
+W przypadku skutecznego odstąpienia od umowy,
+zwrot płatności obejmuje pełną kwotę zapłaconą przez Konsumenta
+(cenę aukcyjną, podatek VAT oraz opłatę serwisową platformy),
+i następuje niezwłocznie,
+      nie później niż w terminie 14 dni od otrzymania oświadczenia o odstąpieniu,
+      z zastrzeżeniem prawa wstrzymania zwrotu
+      do chwili otrzymania towaru z powrotem
+      lub dostarczenia dowodu jego odesłania.
+    </li>
+    <li>
+Zwrot środków dokonywany jest przy użyciu tej samej metody płatności,
+jakiej użył Konsument, za pośrednictwem operatora płatności Stripe,
+chyba że strony uzgodnią inaczej.
+    </li>
   </ol>
-  
-  <h2>3. Zasady wg stanu towaru</h2>
-  <ul>
-    <li><b>NOWY / JAK NOWY / POWYSTAWOWY / OPAKOWANIE USZKODZONE:</b>
-      prawo odstąpienia przysługuje jak wyżej; <b>ujawnione cechy</b> (np. ślady rozpakowania, rysy, uszkodzone pudełko) są elementem opisu i <b>nie stanowią niezgodności</b> – chyba że faktyczny stan odbiega od opisanego.</li>
-    <li><b>UŻYWANY:</b> możliwe ślady użycia; prawo odstąpienia przysługuje; roszczenia z tytułu niezgodności dotyczą wyłącznie <b>nieujawnionych</b> wad lub rozbieżności względem opisu.</li>
-    <li><b>USZKODZONY / NIESPRAWNY / NA CZĘŚCI:</b> sprzedaż w stanie istniejącym; <b>ujawnione wady i brak kompletności</b> nie stanowią niezgodności; reklamacje mogą dotyczyć wyłącznie wad <b>nieujawnionych</b> lub innych rozbieżności z opisem.</li>
-  </ul>
-  
-  <h2>4. Reklamacje (niezgodność towaru z umową)</h2>
-  <p>Zgłoszenia przyjmujemy e-mailowo: <a href="mailto:<%= settings.supportEmail || 'kontakt@bidlis.pl' %>"><%= settings.supportEmail || 'kontakt@bidlis.pl' %></a>.
-  Dołącz opis, zdjęcia i numer zamówienia. W zakresie dozwolonym prawem dla towarów używanych/odnowionych okres odpowiedzialności może zostać skrócony do 12 miesięcy, jeżeli wskazano to w opisie oferty.</p>
-  
-  <h2>5. Brak zapłaty za wygraną aukcję</h2>
-  <p>Brak płatności w 5 dni od zakończenia aukcji może skutkować naliczeniem opłaty umownej 30% wartości wygrywającej oferty (szczegóły w Regulaminie). Dług może być potrącany z salda.</p>
 
-  <h2>6. Spory i ODR</h2>
-  <p>Konsument może skorzystać z platformy ODR: <a href="https://ec.europa.eu/consumers/odr">ec.europa.eu/consumers/odr</a>. Ewentualne spory ze Sprzedającym trzecim rozstrzyga się bezpośrednio z nim, chyba że przepisy stanowią inaczej.</p>
+  <h2>3. Zasady zwrotów w zależności od stanu towaru</h2>
+  <ul>
+    <li>
+      <b>NOWY / JAK NOWY / POWYSTAWOWY / OPAKOWANIE USZKODZONE:</b>
+      prawo odstąpienia od umowy przysługuje zgodnie z pkt 2.
+      Ujawnione w opisie cechy (np. ślady rozpakowania, rysy kosmetyczne,
+      uszkodzone opakowanie) stanowią element opisu oferty
+      i nie są traktowane jako niezgodność towaru z umową,
+      o ile stan faktyczny odpowiada opisowi.
+    </li>
+    <li>
+      <b>UŻYWANY:</b>
+      towar może nosić ślady użytkowania.
+      Prawo odstąpienia przysługuje,
+      natomiast odpowiedzialność Sprzedawcy
+      dotyczy wyłącznie wad nieujawnionych
+      lub istotnych rozbieżności względem opisu oferty.
+    </li>
+    <li>
+      <b>USZKODZONY / NIESPRAWNY / NA CZĘŚCI:</b>
+      sprzedaż w stanie istniejącym.
+      Ujawnione wady, braki w kompletności
+      oraz brak pełnej sprawności nie stanowią
+      niezgodności towaru z umową.
+      Reklamacje mogą dotyczyć wyłącznie wad nieujawnionych
+      lub istotnych rozbieżności z opisem oferty.
+    </li>
+  </ul>
+
+  <h2>4. Reklamacje (niezgodność towaru z umową)</h2>
+  <p>
+    Reklamacje dotyczące niezgodności towaru z umową
+    należy zgłaszać drogą elektroniczną na adres:
+    <a href="mailto:<%= settings.supportEmail || 'kontakt@bidlis.pl' %>">
+      <%= settings.supportEmail || 'kontakt@bidlis.pl' %>
+    </a>.
+  </p>
+  <p>
+    W zgłoszeniu należy podać numer zamówienia,
+    opis problemu oraz – w miarę możliwości – dokumentację zdjęciową.
+    Dla towarów używanych lub z ujawnionymi wadami
+    okres odpowiedzialności Sprzedawcy
+    może zostać skrócony do 12 miesięcy,
+    o ile informacja taka została wyraźnie wskazana w opisie oferty
+    i jest to dopuszczalne przez prawo.
+  </p>
+
+  <h2>5. Brak zapłaty za wygraną aukcję</h2>
+  <p>
+    W przypadku braku dokonania płatności za wygraną aukcję
+    w terminie wskazanym w Serwisie,
+Operator może anulować transakcję,
+a także naliczyć zobowiązanie wynikające z wygranej aukcji,
+    oraz ograniczyć lub zablokować możliwość dalszego udziału Użytkownika
+    w aukcjach,zgodnie z zasadami określony w  Regulaminem.
+  </p>
+
+  <h2>6. Spory i pozasądowe sposoby rozwiązywania sporów</h2>
+  <p>
+    Konsument ma możliwość skorzystania
+    z pozasądowych sposobów rozpatrywania reklamacji
+    i dochodzenia roszczeń,
+    w tym za pośrednictwem platformy ODR UE:
+    <a href="https://ec.europa.eu/consumers/odr">
+      ec.europa.eu/consumers/odr
+    </a>.
+  </p>
 
   <h2>7. Kontakt</h2>
-  <p><a href="mailto:<%= settings.supportEmail || 'kontakt@bidlis.pl' %>"><%= settings.supportEmail || 'kontakt@bidlis.pl' %></a></p>
+  <p>
+    W sprawach związanych ze zwrotami i reklamacjami:
+    <a href="mailto:<%= settings.supportEmail || 'kontakt@bidlis.pl' %>">
+      <%= settings.supportEmail || 'kontakt@bidlis.pl' %>
+    </a>
+  </p>
 </main>
 
 <style>.legal-page{max-width:920px;margin:30px auto;padding:0 16px}.legal-meta{color:#666;font-size:13px;margin:-6px 0 16px}</style>

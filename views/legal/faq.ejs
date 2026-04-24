@@ -8,121 +8,158 @@
   <nav class="faq-toc">
     <a href="#stany">Stany towarów</a>
     <a href="#aukcje">Zasady aukcji</a>
-    <a href="#proxy">Proxy-bidding (automatyczne przebijanie)</a>
-    <a href="#antysniping">Anty-sniping / wydłużanie czasu</a>
+    <a href="#proxy">Proxy-bidding</a>
+    <a href="#antysniping">Anty-sniping</a>
     <a href="#platnosci">Płatności i terminy</a>
-    <a href="#zadluzenia">Zadłużenia / dług</a>
-    <a href="#saldo">Saldo konta</a>
     <a href="#wysylka">Wysyłka i odbiór</a>
     <a href="#zwroty">Zwroty i reklamacje</a>
     <a href="#faktury">Faktury i podatki</a>
-    <a href="#odpowiedzialnosc">Odpowiedzialność i zdjęcia</a>
+    <a href="#odpowiedzialnosc">Odpowiedzialność</a>
     <a href="#kontakt">Kontakt</a>
   </nav>
 
   <section id="stany">
     <h2>1. Jakie są stany towarów?</h2>
-    <p>Sprzedawcą wszystkich ofert jest <b>BidLis sp. z o.o.</b>. Towary mogą występować w różnych kategoriach stanu. Stan oraz znane wady/niekompletność zawsze opisujemy w ofercie:</p>
+    <p>
+      Sprzedawcą wszystkich ofert dostępnych w Serwisie BidLis.pl jest
+      <b><%= settings?.companyName || 'Vasyl Buriachynskyi, prowadzący działalność gospodarczą pod firmą BidLis' %></b>.
+      Towary mogą występować w różnych kategoriach stanu, które są zawsze
+      opisane w ofercie wraz z informacją o znanych wadach lub brakach.
+    </p>
     <ul>
-      <li><b>Nowy (N):</b> produkt fabrycznie nowy; opakowanie może mieć drobne ślady transportu bez wpływu na produkt.</li>
-      <li><b>Jak nowy (JN):</b> zwrot konsumencki; pełna sprawność deklarowana; możliwe ślady otwarcia opakowania.</li>
-      <li><b>Powystawowy (PW):</b> ślady ekspozycji/ryski; sprawność wg opisu, kompletność wg opisu.</li>
-      <li><b>Opakowanie uszkodzone/otwarte (OU):</b> produkt sprawny; uszkodzenia dotyczą głównie opakowania.</li>
-      <li><b>Używany (U):</b> ślady użytkowania; sprawność i kompletność wg opisu.</li>
-      <li><b>Uszkodzony / niesprawny / na części (D/ND/NC):</b> sprzedaż „w stanie istniejącym”; ujawnione wady i brak kompletności są elementem oferty.</li>
+      <li><b>Nowy (N):</b> produkt fabrycznie nowy; opakowanie może posiadać drobne uszkodzenia transportowe.</li>
+      <li><b>Jak nowy (JN):</b> zwrot konsumencki; pełna sprawność deklarowana; możliwe ślady otwarcia.</li>
+      <li><b>Powystawowy (PW):</b> ślady ekspozycji lub rysy kosmetyczne; kompletność i sprawność wg opisu.</li>
+      <li><b>Opakowanie uszkodzone / otwarte (OU):</b> produkt sprawny; uszkodzenia dotyczą głównie opakowania.</li>
+      <li><b>Używany (U):</b> widoczne ślady użytkowania; kompletność i sprawność wg opisu.</li>
+      <li><b>Uszkodzony / niesprawny / na części (D/ND/NC):</b> sprzedaż w stanie istniejącym; ujawnione wady i braki są elementem oferty.</li>
     </ul>
-    <p><b>Uwaga:</b> Ujawnione w opisie wady/cechy nie stanowią niezgodności towaru z umową (w zakresie dozwolonym prawem). Nazwy i znaki towarowe marek służą wyłącznie identyfikacji; użycie nie oznacza powiązania ani sponsorowania.</p>
+    <p>
+      <b>Uwaga:</b> Ujawnione w opisie cechy i wady nie stanowią niezgodności towaru z umową
+      w zakresie dopuszczalnym przez obowiązujące przepisy prawa.
+    </p>
   </section>
 
   <section id="aukcje">
     <h2>2. Jak działają aukcje?</h2>
     <ul>
-      <li>Aukcja kończy się o czasie wskazanym na stronie (patrz też anty-sniping poniżej).</li>
-      <li>Wygrywa najwyższa ważna oferta złożona przed końcem aukcji.</li>
-      <li>Zakazane są oferty testowe i działania zakłócające przebieg aukcji; konta mogą zostać zablokowane.</li>
+      <li>Aukcja trwa do czasu wskazanego na stronie danej oferty.</li>
+      <li>Wygrywa najwyższa ważna oferta złożona przed zakończeniem aukcji.</li>
+      <li>Składanie ofert testowych lub działania zakłócające przebieg aukcji są zabronione i mogą skutkować blokadą konta.</li>
     </ul>
   </section>
 
   <section id="proxy">
-    <h2>3. Czym jest proxy-bidding (automatyczne przebijanie)?</h2>
-    <p>Ustawiasz swój <b>maksymalny</b> limit. System automatycznie przebija innych minimalnym krokiem tylko do Twojego limitu. Jeśli nikt nie licytuje wyżej – zapłacisz bieżącą cenę, a nie od razu swój maks.</p>
+    <h2>3. Czym jest proxy-bidding?</h2>
+    <p>
+      Proxy-bidding umożliwia ustawienie maksymalnej kwoty,
+      do której system automatycznie przebija inne oferty minimalnym krokiem.
+      Jeżeli nikt nie złoży wyższej oferty – Użytkownik płaci aktualną cenę,
+      a nie zadeklarowany maksymalny limit.
+    </p>
   </section>
 
   <section id="antysniping">
     <h2>4. Anty-sniping / wydłużanie czasu</h2>
-    <p>Jeśli oferta padnie tuż przed końcem, system może wydłużyć czas o dodatkowe sekundy, aby każdy miał możliwość reakcji.
-      Domyślnie: <b><%= (settings?.antiSnipeSeconds ?? 30) %> s</b> od ostatniej oferty (jeśli funkcja jest aktywna dla danej aukcji – patrz opis).</p>
+    <p>
+      W przypadku złożenia oferty tuż przed zakończeniem aukcji,
+      czas jej trwania może zostać automatycznie wydłużony,
+      aby zapewnić innym Użytkownikom możliwość reakcji.
+      Standardowo: <b><%= (settings?.antiSnipeSeconds ?? 30) %> sekund</b>,
+      o ile mechanizm jest aktywny dla danej aukcji.
+    </p>
   </section>
 
   <section id="platnosci">
     <h2>5. Płatności i terminy</h2>
     <ul>
-      <li>Na zapłatę za wygraną aukcję jest <b><%= (settings?.paymentDaysToPay ?? 5) %> dni</b> kalendarzowych od zakończenia.</li>
-      <li>Dostępne metody: przelew online (Przelewy24), BLIK/karta, PayPal, inne wskazane w ofercie.</li>
-      <li><b>Saldo konta</b> to depozyt w serwisie – nie jest standardową płatnością za towar (chyba że opis aukcji przewiduje inaczej).</li>
-    </ul>
-  </section>
-
-  <section id="zadluzenia">
-    <h2>6. Co jeśli nie zapłacę w terminie?</h2>
-    <ul>
-      <li>Brak płatności w terminie może skutkować naliczeniem <b>opłaty umownej <%= Math.round((settings?.penaltyRate ?? 0.30)*100) %>%</b> wartości wygrywającej oferty (szczegóły w Regulaminie).</li>
-      <li>Dług może być <b>potrącany z salda</b>. <b>Wypłaty środków</b> są zablokowane, gdy istnieją aktywne zadłużenia.</li>
-      <li>Po uregulowaniu zadłużenia status konta jest odblokowywany zgodnie z Regulaminem.</li>
-    </ul>
-  </section>
-
-  <section id="saldo">
-    <h2>7. Saldo konta</h2>
-    <ul>
-      <li>Saldo służy do zabezpieczenia licytacji i rozliczeń w serwisie.</li>
-      <li>Może zostać automatycznie użyte do <b>spłaty długu</b>.</li>
-      <li>Środki można wypłacić w dowolnym momencie, o ile <b>nie ma aktywnych zadłużeń</b>.</li>
+      <li>
+        Po wygraniu aukcji Użytkownik zobowiązany jest do dokonania pełnej płatności
+        w terminie <b><%= (settings?.paymentDaysToPay ?? 5) %> dni</b>
+        od zakończenia aukcji.
+      </li>
+      <li>
+        Płatności realizowane są za pośrednictwem zewnętrznego operatora płatności <b>PayU</b>,
+        który może udostępniać m.in. BLIK, karty płatnicze oraz szybkie przelewy online.
+      </li>
+      <li>
+        Serwis nie prowadzi salda, portfela ani depozytu użytkownika.
+        Płatność następuje wyłącznie po wygraniu aukcji.
+      </li>
     </ul>
   </section>
 
   <section id="wysylka">
-    <h2>8. Wysyłka i odbiór</h2>
+    <h2>6. Wysyłka i odbiór</h2>
     <ul>
-      <li>Metody i koszty dostawy podajemy w ofercie; możliwy odbiór osobisty, jeśli wskazano.</li>
-      <li>Przy odbiorze prosimy o sprawdzenie zawartości. Uszkodzenie przesyłki prosimy odnotować w protokole przewoźnika.</li>
+      <li>Metody oraz koszty dostawy są każdorazowo wskazane w opisie oferty.</li>
+      <li>Jeżeli oferta przewiduje odbiór osobisty, informacja ta jest wyraźnie oznaczona.</li>
+      <li>Przy odbiorze przesyłki zaleca się sprawdzenie jej stanu i sporządzenie protokołu w razie uszkodzeń.</li>
     </ul>
   </section>
 
   <section id="zwroty">
-    <h2>9. Zwroty i reklamacje</h2>
+    <h2>7. Zwroty i reklamacje</h2>
     <ul>
-      <li>Konsument ma 14 dni na odstąpienie (ustawowe wyjątki obowiązują).</li>
-      <li>Dla towarów używanych/odnowionych okres odpowiedzialności za niezgodność może być <b>skrócony do 12 miesięcy</b>, jeśli wskazano to w opisie oferty (o ile prawo na to pozwala).</li>
-      <li>W ofertach „uszkodzony/niesprawny/na części” – <b>ujawnione wady</b> nie stanowią niezgodności; reklamacje dotyczą wyłącznie wad nieujawnionych lub rozbieżności względem opisu.</li>
+      <li>Konsument ma prawo odstąpić od umowy w terminie 14 dni, z ustawowymi wyjątkami.</li>
+      <li>
+        Dla towarów używanych lub z ujawnionymi wadami odpowiedzialność za niezgodność
+        może zostać ograniczona do 12 miesięcy, o ile jest to dopuszczalne przez prawo
+        i wskazane w opisie oferty.
+      </li>
+      <li>
+        W ofertach „uszkodzony / niesprawny / na części”
+        ujawnione wady nie stanowią podstawy reklamacji;
+        możliwe są roszczenia wyłącznie w przypadku wad nieujawnionych
+        lub istotnych rozbieżności z opisem.
+      </li>
     </ul>
-    <p>Szczegóły: <a href="/zwroty">Zwroty i reklamacje</a> oraz <a href="/regulamin">Regulamin</a>.</p>
+    <p>
+      Szczegóły znajdują się na stronie
+      <a href="/zwroty">Zwroty i reklamacje</a>
+      oraz w <a href="/regulamin">Regulaminie</a>.
+    </p>
   </section>
 
   <section id="faktury">
-    <h2>10. Faktury i podatki</h2>
+    <h2>8. Faktury i podatki</h2>
     <ul>
-      <li>Fakturę wystawia <b>BidLis sp. z o.o.</b> jako sprzedawca.</li>
-      <li>W przypadku towarów używanych możliwe są szczególne procedury (np. marża) – informacja na fakturze.</li>
+      <li>
+        Faktury wystawiane są przez
+        <b><%= settings?.companyName || 'Vasyl Buriachynskyi (BidLis)' %></b>
+        zgodnie z obowiązującymi przepisami prawa.
+      </li>
+      <li>
+        W przypadku towarów używanych mogą mieć zastosowanie szczególne procedury podatkowe,
+        co jest odpowiednio oznaczane na dokumencie sprzedaży.
+      </li>
     </ul>
   </section>
 
   <section id="odpowiedzialnosc">
-    <h2>11. Odpowiedzialność i zdjęcia</h2>
+    <h2>9. Odpowiedzialność i zdjęcia</h2>
     <ul>
-      <li>Zdjęcia mogą być poglądowe; decydujący jest opis oferty oraz wskazana kategoria stanu.</li>
-      <li>W najszerszym zakresie dopuszczalnym prawem nie odpowiadamy za szkody pośrednie/utracone korzyści; łączna odpowiedzialność ograniczona do uiszczonych na naszą rzecz opłat (nie narusza praw konsumenta).</li>
+      <li>Zdjęcia zamieszczone w ofertach mogą mieć charakter poglądowy; wiążący jest opis oraz kategoria stanu.</li>
+      <li>
+        W najszerszym zakresie dopuszczalnym przez prawo Operator
+        nie ponosi odpowiedzialności za szkody pośrednie ani utracone korzyści,
+        z zastrzeżeniem praw konsumenta.
+      </li>
     </ul>
   </section>
 
   <section id="kontakt">
-    <h2>12. Kontakt</h2>
-    <p>Wsparcie: <a href="mailto:<%= settings?.supportEmail || 'kontakt@bidlis.pl' %>"><%= settings?.supportEmail || 'kontakt@bidlis.pl' %></a>.  
-    Adres do zwrotów/reklamacji: <%= settings?.returnsAddress || 'Adres wskazany w potwierdzeniu zamówienia' %>.</p>
+    <h2>10. Kontakt</h2>
+    <p>
+      Wsparcie Użytkowników:
+      <a href="mailto:<%= settings?.supportEmail || 'kontakt@bidlis.pl' %>">
+        <%= settings?.supportEmail || 'kontakt@bidlis.pl' %>
+      </a>
+    </p>
   </section>
 </main>
 
-<!-- Podstawowe style strony FAQ -->
+
 <style>
   .legal-page{max-width:980px;margin:20px auto;padding:0 16px}
   .legal-page h1{color:#003366;margin-bottom:6px}

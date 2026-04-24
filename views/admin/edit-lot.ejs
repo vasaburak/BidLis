@@ -67,6 +67,80 @@
       margin-bottom: 20px;
       text-align: center;
     }
+    /* === FOTO GRID (ADMIN / EDIT / PUBLISH) === */
+
+.images-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 6px 2px 10px;
+}
+
+/* контейнер фото */
+.img-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  width: 140px;
+  height: 140px;              /* ⬅ фіксована висота */
+  border-radius: 10px;
+  overflow: hidden;
+  background: #f3f4f6;        /* сірий фон поки фото вантажиться */
+  border: 1px solid #e5e7eb;
+}
+
+/* саме фото */
+.img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;          /* ⬅ головне правило */
+  display: block;
+}
+
+/* головне фото */
+.img-wrap.main {
+  outline: 3px solid #16a34a;
+  outline-offset: 0;
+}
+
+/* бейдж "Główne" */
+.img-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  background: #16a34a;
+  color: #fff;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-weight: 700;
+  z-index: 2;
+}
+
+/* кнопки дій */
+.img-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 6px;
+  z-index: 2;
+}
+
+.img-actions button {
+  border: 0;
+  background: rgba(0,0,0,.55);
+  color: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 4px 6px;
+  line-height: 1;
+}
+
+.img-actions button:hover {
+  background: rgba(0,0,0,.8);
+}
   </style>
 </head>
 <body>
@@ -77,19 +151,49 @@
       <p class="error"><%= error %></p>
     <% } %>
 
-    <form action="/admin/edit-lot/<%= lot._id %>" method="POST">
+    <form action="/admin/edit-lot/<%= lot._id %>"
+      method="POST"
+      enctype="multipart/form-data">
+
       <label>Tytuł</label>
       <input type="text" name="title" value="<%= lot.title %>" required>
 
       <label>Kategoria</label>
+      
       <select name="category" required>
-        <option value="Elektronika" <%= lot.category === "Elektronika" ? "selected" : "" %>>Elektronika</option>
-        <option value="Dla dzieci" <%= lot.category === "Dla dzieci" ? "selected" : "" %>>Dla dzieci</option>
-        <option value="Dom i kuchnia" <%= lot.category === "Dom i kuchnia" ? "selected" : "" %>>Dom i kuchnia</option>
-        <option value="Zwierzęta" <%= lot.category === "Zwierzęta" ? "selected" : "" %>>Zwierzęta</option>
-        <option value="Sport" <%= lot.category === "Sport" ? "selected" : "" %>>Sport</option>
-        <option value="Motoryzacja" <%= lot.category === "Motoryzacja" ? "selected" : "" %>>Motoryzacja</option>
-        <option value="Inne" <%= lot.category === "Inne" ? "selected" : "" %>>Inne</option>
+        <option value="">— wybierz —</option>
+      
+        <option value="Elektronika" <%= lot.category === "Elektronika" ? "selected" : "" %>>
+          Elektronika
+        </option>
+      
+        <option value="Dom i ogród" <%= lot.category === "Dom i ogród" ? "selected" : "" %>>
+          Dom i ogród
+        </option>
+      
+        <option value="Odzież" <%= lot.category === "Odzież" ? "selected" : "" %>>
+          Odzież
+        </option>
+      
+        <option value="Narzędzia" <%= lot.category === "Narzędzia" ? "selected" : "" %>>
+          Narzędzia
+        </option>
+      
+        <option value="Sport" <%= lot.category === "Sport" ? "selected" : "" %>>
+          Sport
+        </option>
+      
+        <option value="Zabawki" <%= lot.category === "Zabawki" ? "selected" : "" %>>
+          Zabawki
+        </option>
+      
+        <option value="Meble" <%= lot.category === "Meble" ? "selected" : "" %>>
+          Meble
+        </option>
+      
+        <option value="Dla dzieci" <%= lot.category === "Dla dzieci" ? "selected" : "" %>>
+          Dla dzieci
+        </option>
       </select>
 
       <label>Stan</label>
@@ -110,7 +214,8 @@
 </select>
 
       <label>Cena startowa (zł)</label>
-      <input type="number" name="startPrice" value="<%= lot.startPrice %>" required>
+      <input type="number" step="0.01" name="startingPrice"
+       value="<%= lot.startingPrice ?? lot.startPrice %>" required>
 
       <label>Krok minimalny (zł)</label>
       <input type="number" name="minBidStep" value="<%= lot.minBidStep %>" required>
@@ -132,21 +237,128 @@
         value="<%= lot.endTime ? new Date(lot.endTime).toISOString().slice(0, 16) : '' %>" required>
         
       <div class="checkbox-group">
-        <label>
-            <input type="checkbox" name="location.pickup" <%= lot.location && lot.location.pickup ? 'checked' : '' %>>
-            <input type="checkbox" name="location.delivery" <%= lot.location && lot.location.delivery ? 'checked' : '' %>>
-        </label>
-      </div>
-      <button type="submit">Zapisz zmiany</button>
-      <div style="display: flex; gap: 10px; margin-top: 15px;">
-        <form action="/admin/restore-lot/<%= lot._id %>" method="POST" style="flex: 1;">
-          <button type="submit" style="background: #3498db;">Wznów licytację</button>
-        </form>
-      
-        
+  <label>
+    <input type="checkbox" name="pickup"
+      <%= lot.location?.pickup ? 'checked' : '' %>>
+    Odbiór osobisty
+  </label>
+
+  <label>
+    <input type="checkbox" name="delivery"
+      <%= lot.location?.delivery ? 'checked' : '' %>>
+    Dostawa
+  </label>
       </div>
 
-    </form>
+      <label>Zdjęcia</label>
+      <div class="images-row" id="imagesGrid"
+           data-images='<%- JSON.stringify(lot.images || []) %>'>
+      </div>
+      
+      <div class="section-title">Zdjęcia — dodaj nowe</div>
+      <input type="file" name="images" accept="image/*" multiple>
+      <div class="hint">
+        Kliknij zdjęcie, aby ustawić jako główne. × usuwa zdjęcie.
+      </div>
+
+      <button type="submit">Zapisz zmiany</button>
+    
+       
+      </form> <!-- закриваємо edit -->
+      <div style="display: flex; gap: 10px; margin-top: 15px;">
+      <form action="/admin/restore-lot/<%= lot._id %>" method="POST" style="margin-top:15px;">
+        <button type="submit" style="background:#3498db;width:100%">
+          Wznów licytację
+        </button>
+      </form>
+      </div>
+
+      <script>
+        (() => {
+          const grid = document.getElementById('imagesGrid');
+          if (!grid) return;
+        
+          let imagesState = JSON.parse(grid.dataset.images || '[]')
+            .map(src => ({ type:'existing', src }));
+        
+          const fileInput = document.querySelector('input[type="file"][name="images"]');
+        
+          function render(){
+            grid.innerHTML = '';
+            imagesState.forEach((img, i) => {
+              const wrap = document.createElement('div');
+              wrap.className = 'img img-wrap' + (i === 0 ? ' main' : '');
+        
+              const image = document.createElement('img');
+              image.src = img.type === 'existing'
+                ? img.src
+                : URL.createObjectURL(img.file);
+        
+              image.addEventListener('click', () => makeMain(i));
+        
+              const actions = document.createElement('div');
+              actions.className = 'img-actions';
+        
+              const del = document.createElement('button');
+              del.type = 'button';
+              del.textContent = '×';
+              del.onclick = () => remove(i);
+        
+              actions.appendChild(del);
+        
+              wrap.appendChild(image);
+              wrap.appendChild(actions);
+        
+              if (i === 0) {
+                const badge = document.createElement('div');
+                badge.className = 'img-badge';
+                badge.textContent = 'Główne';
+                wrap.appendChild(badge);
+              }
+        
+              grid.appendChild(wrap);
+            });
+          }
+        
+          function makeMain(i){
+            if (i === 0) return;
+            const el = imagesState.splice(i,1)[0];
+            imagesState.unshift(el);
+            render();
+          }
+        
+          function remove(i){
+            imagesState.splice(i,1);
+            render();
+          }
+        
+          if (fileInput) {
+            fileInput.addEventListener('change', e => {
+              for (const f of e.target.files) {
+                imagesState.push({ type:'new', file:f });
+              }
+              e.target.value = '';
+              render();
+            });
+          }
+        
+          const form = document.querySelector('form');
+          form.addEventListener('submit', () => {
+            imagesState
+              .filter(i => i.type === 'existing')
+              .forEach(i => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'keepImages';
+                input.value = i.src;
+                form.appendChild(input);
+              });
+        
+          });
+        
+          render();
+        })();
+        </script>
   </div>
 </body>
 </html>

@@ -2,13 +2,18 @@
 const cron = require('node-cron');
 const { checkUnpaidLotsAndApplyDebt } = require('./utils/debtChecker');
 
-// Ініціалізація cron-задач
+
+const { checkFinishedLotsAndNotifyWinners } =require('./utils/checkFinishedLots');
+
 function initCron() {
-  // Виконується щохвилини
   cron.schedule('* * * * *', async () => {
     try {
       console.log('🕐 CRON: Перевірка боргів...');
       await checkUnpaidLotsAndApplyDebt();
+
+      console.log('🏁 CRON: Перевірка завершених лотів...');
+      await checkFinishedLotsAndNotifyWinners();
+
     } catch (e) {
       console.error('CRON error:', e);
     }

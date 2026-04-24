@@ -5,7 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const sendVerificationCode = require('../utils/sms'); // для телефону
 const User = require('../models/user'); // Підключення моделі User
-
+const smsLimiter = require('./middleware/rateLimit');
+const { sendRegistrationSuccess } = require('../utils/mail/events');
 
 const usersFile = path.join(__dirname, '../data/users.json');
 let users = require(usersFile);
@@ -24,7 +25,7 @@ router.get('/register', (req, res) => {
   });
 });
 // ====== РЕЄСТРАЦІЯ ======
-router.post('/register', async (req, res) => {
+router.post('/register', smsLimiter, async (req, res) => {
   const { name, email, phone, password } = req.body;
 
   try {
@@ -41,17 +42,31 @@ router.post('/register', async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const phoneNormalized = phone.replace(/\s+/g, '');
 
-    req.session.verificationCode = code;
+if (!/^\+\d{10,15}$/.test(phoneNormalized)) {
+  return res.render('register', {
+    name, email, phone,
+    error: 'Nieprawidłowy numer telefonu (np. +48123456789)'
+  });
+}
+
+    req.session.phoneVerification = {
+      code,
+      phone: phoneNormalized,
+      expiresAt: Date.now() + 5 * 60 * 1000
+    };
+    
     req.session.tempUser = {
       name,
       email,
-      phone,
+      phone: phoneNormalized,
       password: hashedPassword
     };
     req.session.lastSmsSentAt = Date.now();
 
-    await sendVerificationCode(phone, code);
+
+await sendVerificationCode(phoneNormalized, code);
     res.render('verify-phone', { phone, error: null });
   } catch (err) {
     console.error('Błąd rejestracji:', err);
@@ -69,40 +84,70 @@ router.get('/verify-phone', (req, res) => {
 });
 
 router.post('/verify-phone', async (req, res) => {
-  const { code } = req.body;
-  if (code === req.session.verificationCode) {
-    const { name, email, phone, password } = req.session.tempUser;
+  
+  req.session.phoneAttempts = (req.session.phoneAttempts || 0) + 1;
 
-    const newUser = new User({
-      name,
-      email,
-      phone,
-      password,
-      verified: true
-    });
-
-    await newUser.save(); // ЗБЕРІГАЄМО В MongoDB
-
-    delete req.session.verificationCode;
-    delete req.session.tempUser;
-    delete req.session.lastSmsSentAt;
-
-    req.session.userId = newUser._id;
-    req.session.user = newUser;
-    
-    const returnTo = req.session.returnTo || '/';
-    delete req.session.returnTo;
-    return res.redirect(returnTo);
-    }
-
-  const phone = req.session.tempUser?.phone || '';
-  res.render('verify-phone', {
-    phone,
-    error: 'Nieprawidłowy kod. Spróbuj ponownie.'
+if (req.session.phoneAttempts > 5) {
+  delete req.session.phoneVerification;
+  delete req.session.tempUser;
+  return res.render('register', {
+    error: 'Zbyt wiele prób. Spróbuj ponownie później.'
   });
+}
+const { code } = req.body;
+  const verification = req.session.phoneVerification;
+  const tempUser = req.session.tempUser;
+
+  if (!verification || !tempUser) {
+    return res.redirect('/register');
+  }
+
+  // ⏰ код протух
+  if (Date.now() > verification.expiresAt) {
+    return res.render('verify-phone', {
+      phone: verification.phone,
+      error: 'Kod wygasł. Zarejestruj się ponownie.'
+    });
+  }
+
+  // ❌ неправильний код
+  if (code !== verification.code) {
+    return res.render('verify-phone', {
+      phone: verification.phone,
+      error: 'Nieprawidłowy kod. Spróbuj ponownie.'
+    });
+  }
+
+  // ✅ ВСЕ ОК — створюємо користувача
+  const { name, email, phone, password } = tempUser;
+
+  const newUser = new User({
+    name,
+    email,
+    phone,
+    password,
+    verified: true
+  });
+
+  await newUser.save();
+await sendRegistrationSuccess(newUser);
+
+  // 🧹 чистимо сесію
+  delete req.session.phoneVerification;
+  delete req.session.tempUser;
+  delete req.session.lastSmsSentAt;
+  delete req.session.phoneAttempts;
+
+  req.session.userId = newUser._id;
+  req.session.user = newUser;
+
+  const returnTo = req.session.returnTo || '/';
+  delete req.session.returnTo;
+
+  return res.redirect(returnTo);
 });
 
-router.post('/resend-code', async (req, res) => {
+router.post('/resend-code', smsLimiter, async (req, res) => {
   const user = req.session.tempUser;
   const lastSent = req.session.lastSmsSentAt || 0;
   const now = Date.now();
@@ -118,7 +163,11 @@ router.post('/resend-code', async (req, res) => {
   }
 
   const newCode = Math.floor(100000 + Math.random() * 900000).toString();
-  req.session.verificationCode = newCode;
+  req.session.phoneVerification = {
+    code: newCode,
+    phone: user.phone,
+    expiresAt: Date.now() + 5 * 60 * 1000
+  };
   req.session.lastSmsSentAt = now;
 
   try {

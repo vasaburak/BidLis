@@ -1,29 +1,84 @@
 <%- include('../partials/header') %>
+
 <main class="legal-page container">
   <h1>Polityka plików cookie – BidLis.pl</h1>
   <p class="legal-meta">Ostatnia aktualizacja: <%= updatedAt %></p>
 
-  <h2>1. Czym są cookies?</h2>
-  <p>Cookies to niewielkie pliki zapisywane w Twoim urządzeniu podczas korzystania z Serwisu. Służą do zapewnienia działania strony, analityki oraz – za zgodą – marketingu.</p>
+  <h2>1. Czym są pliki cookies?</h2>
+  <p>
+    Pliki cookies to niewielkie pliki tekstowe zapisywane na urządzeniu końcowym Użytkownika
+    podczas korzystania z Serwisu. Są one wykorzystywane w celu zapewnienia prawidłowego
+    działania Serwisu, zwiększenia jego bezpieczeństwa, analizy statystycznej
+    oraz – za zgodą Użytkownika – w celach funkcjonalnych i marketingowych.
+  </p>
 
-  <h2>2. Rodzaje cookies</h2>
+  <h2>2. Rodzaje stosowanych cookies</h2>
   <ul>
-    <li><b>Niezbędne</b> – wymagane do działania Serwisu (logowanie, koszyk/aukcje, bezpieczeństwo, preferencje). Nie możesz ich wyłączyć w panelu cookies.</li>
-    <li><b>Analityczne</b> – pomagają zrozumieć sposób korzystania (zliczanie wizyt, wydajność). Włączane na podstawie zgody.</li>
-    <li><b>Marketingowe</b> – personalizacja treści i reklam; włączane na podstawie zgody.</li>
+    <li>
+      <b>Niezbędne cookies</b> – są konieczne do prawidłowego funkcjonowania Serwisu,
+      w szczególności do logowania, udziału w aukcjach, zapewnienia bezpieczeństwa,
+      zapamiętywania ustawień oraz obsługi sesji.
+      Te pliki cookies są instalowane automatycznie i nie wymagają zgody Użytkownika.
+    </li>
+    <li>
+      <b>Cookies analityczne</b> – umożliwiają zbieranie anonimowych informacji
+      o sposobie korzystania z Serwisu (np. liczba wizyt, źródła ruchu, wydajność strony)
+      w celu jego ulepszania. Są stosowane wyłącznie po uzyskaniu zgody Użytkownika.
+    </li>
+    <li>
+      <b>Cookies funkcjonalne i marketingowe</b> – pozwalają na zapamiętywanie wyborów
+      Użytkownika, personalizację treści oraz prezentowanie dopasowanych informacji
+      lub komunikatów marketingowych. Są stosowane wyłącznie po wyrażeniu zgody.
+    </li>
   </ul>
 
-  <h2>3. Zarządzanie zgodą</h2>
-  <p>Przy pierwszej wizycie wyświetlamy baner cookies. Zgody możesz zmienić w panelu cookies w Serwisie oraz w ustawieniach przeglądarki. Pamiętaj: wyłączenie niezbędnych cookies jest technicznie niemożliwe, bo uniemożliwiłoby działanie Serwisu.</p>
+  <h2>3. Zarządzanie zgodą na cookies</h2>
+  <p>
+    Podczas pierwszej wizyty w Serwisie wyświetlany jest baner cookies,
+    umożliwiający wyrażenie lub odmowę zgody na stosowanie określonych kategorii cookies.
+    Użytkownik może w każdej chwili zmienić swoje preferencje
+    za pośrednictwem panelu zarządzania cookies dostępnego w Serwisie
+    lub poprzez ustawienia przeglądarki internetowej.
+  </p>
+  <p>
+    Wyłączenie niezbędnych cookies nie jest możliwe,
+    ponieważ ich brak uniemożliwiłby prawidłowe funkcjonowanie Serwisu.
+  </p>
 
-  <h2>4. Podmioty trzecie</h2>
-  <p>Niektóre cookies pochodzą od zewnętrznych dostawców (np. bramki płatnicze, analityka, LiveChat). Dane mogą być przekazywane poza EOG na podstawie odpowiednich zabezpieczeń.</p>
+  <h2>4. Cookies podmiotów trzecich</h2>
+  <p>
+    W Serwisie mogą być wykorzystywane cookies pochodzące od podmiotów trzecich,
+    takich jak dostawcy usług płatniczych (np. <b>PayU</b>),
+    narzędzia analityczne lub systemy komunikacji.
+    Podmioty te mogą przetwarzać dane zgodnie z własnymi politykami prywatności.
+  </p>
+  <p>
+    W przypadku gdy dostawcy ci mają siedzibę poza Unią Europejską lub EOG,
+    przekazywanie danych odbywa się z zastosowaniem odpowiednich zabezpieczeń
+    wymaganych przez przepisy RODO.
+  </p>
 
-  <h2>5. Okres przechowywania</h2>
-  <p>Ciasteczka sesyjne wygasają po zamknięciu przeglądarki. Stałe są przechowywane dłużej, zgodnie z ich przeznaczeniem lub do czasu usunięcia przez Ciebie.</p>
+  <h2>5. Okres przechowywania cookies</h2>
+  <p>
+    Pliki cookies sesyjne są przechowywane na urządzeniu Użytkownika
+    do momentu zamknięcia przeglądarki internetowej.
+    Cookies trwałe pozostają zapisane przez czas określony w ich parametrach
+    lub do momentu ich usunięcia przez Użytkownika.
+  </p>
 
-  <h2>6. Więcej informacji</h2>
-  <p>Szczegóły o przetwarzaniu danych znajdziesz w <a href="/polityka-prywatnosci">Polityce prywatności</a>. Pytania: <a href="mailto:<%= settings.supportEmail || 'kontakt@bidlis.pl' %>"><%= settings.supportEmail || 'kontakt@bidlis.pl' %></a>.</p>
+  <h2>6. Dodatkowe informacje</h2>
+  <p>
+    Szczegółowe informacje dotyczące przetwarzania danych osobowych
+    znajdują się w
+    <a href="/polityka-prywatnosci">Polityce prywatności</a>.
+  </p>
+  <p>
+    W przypadku pytań dotyczących stosowania plików cookies
+    można skontaktować się z Administratorem pod adresem:
+    <a href="mailto:<%= settings.supportEmail || 'kontakt@bidlis.pl' %>">
+      <%= settings.supportEmail || 'kontakt@bidlis.pl' %>
+    </a>.
+  </p>
 </main>
 
 <style>.legal-page{max-width:920px;margin:30px auto;padding:0 16px}.legal-meta{color:#666;font-size:13px;margin:-6px 0 16px}</style>
