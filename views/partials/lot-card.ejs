@@ -36,12 +36,15 @@
           <path d="M2 21l6.2-6.2 1.4 1.4L3.4 22.4 2 21zm8.6-8.6l-1.4-1.4 4.6-4.6 1.4 1.4-4.6 4.6zm7.9-5.1l-3.3-3.3c-.2-.2-.5-.2-.7 0l-1.7 1.7c-.2.2-.2.5 0 .7l3.3 3.3c.2.2.5.2.7 0l1.7-1.7c.2-.2.2-.5 0-.7z"/>
         </svg>
       </span>
-      <span class="lot-label">Aktualna stawka:</span>
-      <span class="lot-value lot-value--current" id="price-<%= lot._id %>">
-        <%= lot.currentPrice %> zł
-      </span>
+<span class="lot-label">Aktualna stawka:</span>
+<span class="lot-value lot-value--current">
+  <span class="price-number"><%= lot.currentPrice %></span>
+  <span class="price-currency"> zł</span>
+</span>
+
     </div>
-    
+  
+  
     <!-- 2) Ціна роздрібна -->
     <div class="lot-row">
       <span class="lot-icon" aria-hidden="true">
@@ -71,12 +74,14 @@
     <div style="text-align: center;">
   
       
-  
-      <div style="display: flex; justify-content: center;">
+ <div style="display: flex; justify-content: center;">
         <button onclick="window.location.href='/lots/<%= lot._id %>'" class="bid-button">
             Przejdź
         </button>
-    </div>
+    </div>  
+
+
+
     
     <style>
     .bid-button {
@@ -168,3 +173,58 @@
 
   
  
+<script>
+(function () {
+  function adjustLotRows() {
+    document.querySelectorAll('.lot-row').forEach(row => {
+      const value = row.querySelector('.lot-value');
+      const bottom = row.querySelector('.lot-value-bottom');
+
+      if (!value || !bottom) return;
+
+      // скидаємо стан
+      value.style.display = '';
+      bottom.style.display = 'none';
+
+      // перевірка: чи влазить значення
+      const isOverflow =
+        value.scrollWidth > value.clientWidth;
+
+      if (isOverflow) {
+        value.style.display = 'none';   // ховаємо в рядку
+        bottom.style.display = 'block'; // показуємо знизу
+      }
+    });
+  }
+
+  window.addEventListener('load', adjustLotRows);
+  window.addEventListener('resize', adjustLotRows);
+})();
+</script>
+
+
+
+<script>
+(function () {
+
+  function checkLotRows() {
+    if (window.innerWidth > 480) return;
+
+    document.querySelectorAll('.lot-row').forEach(row => {
+      const value = row.querySelector('.lot-value');
+      if (!value) return;
+
+      row.classList.remove('is-wrapped');
+
+      // ⬅️ перевіряємо ПЕРЕПОВНЕННЯ РЯДКА
+      if (row.scrollWidth > row.clientWidth) {
+        row.classList.add('is-wrapped');
+      }
+    });
+  }
+
+  window.addEventListener('load', checkLotRows);
+  window.addEventListener('resize', checkLotRows);
+
+})();
+</script>

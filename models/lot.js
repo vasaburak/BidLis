@@ -54,17 +54,25 @@ const lotSchema = new mongoose.Schema({
     }
   },
 
-  winner: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    default: null
-  },
+winner: {
+  type: mongoose.Schema.Types.ObjectId,
+  ref: 'User',
+  default: null
+},
 
-  paid: { type: Boolean, default: false },
+winnerNotified: { type: Boolean, default: false },
+
+// ✅ ЧИ ВЖЕ ВІДПРАВЛЕНИЙ EMAIL ПРО ВИГРАШ
+winEmailSent: {
+  type: Boolean,
+  default: false
+},
+
+paid: { type: Boolean, default: false },
 
   paymentMethodType: {
     type: String,
-    enum: ['blik', 'card', 'paypal', 'cash', 'other'],
+    enum: ['blik', 'card', 'przelew', 'cash', 'other'],
     default: null
   },
   invoiceReady: { type: Boolean, default: false },
@@ -80,6 +88,7 @@ const lotSchema = new mongoose.Schema({
     trackingNumber: String,
     fullName: String,
     address: String,
+city: String,
     apt: String,
     postalCode: String,
     notes: String,
@@ -168,6 +177,15 @@ const lotSchema = new mongoose.Schema({
     isDebtPaid: { type: Boolean, default: false }
   }],
   
+paymentBreakdown: {
+  price: { type: Number, default: 0 },
+  serviceFee: { type: Number, default: 0 },
+  delivery: { type: Number, default: 0 },
+  vat: { type: Number, default: 0 },
+  debt: { type: Number, default: 0 },
+  total: { type: Number, default: 0 }
+},
+
   invoice: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Invoice',
@@ -181,6 +199,16 @@ const lotSchema = new mongoose.Schema({
   },
 
   images: [String],
+// 📦 РОЗМІРИ ЛОТУ (ВАЖЛИВО)
+length: { type: Number, default: null },
+width: { type: Number, default: null },
+height: { type: Number, default: null },
+
+packageSize: {
+  lengthCm: { type: Number, default: null },
+  widthCm: { type: Number, default: null },
+  heightCm: { type: Number, default: null }
+},
 
   maxAutoBid: {
     user: {
@@ -224,17 +252,21 @@ const lotSchema = new mongoose.Schema({
 
   date: { type: Date, default: Date.now },
 
-  bids: [{
-    amount: { type: Number, required: true },
-    user: {
-      _id: { type: mongoose.Schema.Types.ObjectId, required: true },
-      name: { type: String, required: true }
-    },
-    // ⬇️ додано — час створення ставки
-    date: { type: Date, default: Date.now },
-  
-    paymentDeadline: { type: Date }
-  }]
+bids: [{
+  amount: { type: Number, required: true },
+  user: {
+    _id: { type: mongoose.Schema.Types.ObjectId, required: true },
+    name: { type: String, required: true }
+  },
+  date: { type: Date, default: Date.now },
+  paymentDeadline: { type: Date },
+
+  // 🔔 чи вже відправляли email "тебе перебили"
+  outbidNotified: {
+    type: Boolean,
+    default: false
+  }
+}]
 
 }, {
   timestamps: true 

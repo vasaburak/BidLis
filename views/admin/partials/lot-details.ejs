@@ -93,6 +93,51 @@
         </div>
       </div>
     <% } %>
+<% if (computed.payment) { %>
+  <div class="lot-details-sectionTitle">💰 Платіж (фінально)</div>
+
+  <div class="lot-details-grid">
+    <div class="lot-details-item">
+      <b>Ціна лоту</b>
+      <div><%= computed.payment.price.toFixed(2) %> zł</div>
+    </div>
+
+<div class="lot-details-item">
+  <b>VAT 23%</b>
+  <div><%= computed.payment.vat.toFixed(2) %> zł</div>
+</div>
+
+    <div class="lot-details-item">
+      <b>Сервісний збір</b>
+      <div><%= computed.payment.serviceFee.toFixed(2) %> zł</div>
+    </div>
+
+    <div class="lot-details-item">
+      <b>Борг</b>
+      <div>
+        <% if (computed.payment.debt > 0) { %>
+          <span style="color:#b30000;font-weight:600;">
+            <%= computed.payment.debt.toFixed(2) %> zł
+          </span>
+        <% } else { %>
+          0.00 zł
+        <% } %>
+      </div>
+    </div>
+
+    <div class="lot-details-item">
+      <b>Доставка</b>
+      <div><%= computed.payment.delivery.toFixed(2) %> zł</div>
+    </div>
+
+    <div class="lot-details-item">
+      <b>💳 До оплати разом</b>
+      <div style="font-size:15px;font-weight:700;color:#003366;">
+        <%= computed.payment.total.toFixed(2) %> zł
+      </div>
+    </div>
+  </div>
+<% } %>
   
     <% if (lot.deliveryMethod || (lot.deliveryDetails && Object.keys(lot.deliveryDetails).length)) { %>
       <div class="lot-details-sectionTitle">📦 Отримання</div>
@@ -133,7 +178,13 @@
           
             <div class="lot-details-item">
               <b>Місто</b>
-              <div><%= (computed.delivery && computed.delivery.city) ? computed.delivery.city : '—' %></div>
+<div>
+  <%= (computed.delivery && computed.delivery.city) 
+      ? computed.delivery.city 
+      : (lot.deliveryDetails && lot.deliveryDetails.city) 
+        ? lot.deliveryDetails.city 
+        : '—' %>
+</div>
             </div>
           
             <div class="lot-details-item">

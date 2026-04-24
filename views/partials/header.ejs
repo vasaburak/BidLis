@@ -16,6 +16,7 @@
           <a href="/" style="display: flex; align-items: center; gap: 8px;">
             <img src="/img/logo.png" alt="BidLis Logo" style="height: 65px;" />
           </a>
+
       <!-- ФОРМА ДЛЯ КОМП'ЮТЕРА (одним рядком) -->
       <form action="/search" method="GET" class="search-form-desktop">
         <input type="text" name="q" placeholder="Szukaj licytacji..." required />
@@ -23,9 +24,12 @@
       </form>
 
           <nav>
+
             <% if (user) { %>
-              <span style="font-weight: bold; color: #003366;"><%= user.name %></span>
-              <a href="/logout?returnTo=<%= encodeURIComponent(currentUrl) %>" style="text-decoration: none; color: #e53935; font-weight: bold;">Wyloguj się</a>
+              <span style="font-weight: bold; color: #003366; margin-right: 10px;">
+                <%= user.name %>
+              </span>
+              
                <% } else { %>
               <a href="/login" style="text-decoration: none; color: #F57600; font-weight: bold;">Zaloguj się</a>
               <a href="/register" style="text-decoration: none; color: #003366; font-weight: bold;">Zarejestruj się</a>
@@ -35,13 +39,16 @@
           </nav>
         </div>
       
-        <!-- Другий рядок для пошуку (видно лише на мобілках) -->
-        <div class="search-form-mobile-wrapper">
-            <form action="/search" method="GET" class="search-form-mobile">
-              <input type="text" name="q" placeholder="Szukaj licytacji..." required />
-              <button type="submit">🔍</button>
-            </form>
-          </div>
+
+<!-- Другий рядок для пошуку (видно лише на мобілках) -->
+<div class="search-form-mobile-wrapper">
+  <form action="/search" method="GET" class="search-form-mobile">
+    <input type="text" name="q" placeholder="Szukaj licytacji..." required />
+    <button type="submit">🔍</button>
+    </div>
+  </form>
+</div>
+
       </header>
       
       
@@ -68,6 +75,7 @@
           <a href="/admin/klient">Контроль користувачів</a>
           <a href="/tools/box-calculator"><i class="fa-solid fa-calculator"></i> Kalkulator pudełek</a>
           <a href="/admin/bidding-settings">Упр.Правил Ставки</a>
+ <a href="/admin/receipts">Фактури всі</a>
          <a href="/staff">Видача лотів</a>
          <a href="/qr/daily/view ">Шрих-код для відбору</a>
           <a href="/admin/analytics"><i class="fa-solid fa-chart-line"></i> Аналітика (Admin)</a>
@@ -80,8 +88,10 @@
           <a href="/favorites"><i class="fa-solid fa-heart"></i> Ulubione aukcje</a>
           <a href="/my-account"><i class="fa-solid fa-user"></i> Profil</a>
           <a href="/payments"><i class="fa-solid fa-credit-card"></i> Płatności</a>
+
+         <!-- 
           <a href="/invoices"><i class="fa-solid fa-file-invoice"></i> Faktury</a>
-      
+          -->      
          
           <a href="/logout" style="color: #e53935;"><i class="fa-solid fa-sign-out-alt"></i> Wyloguj się</a>
         <% } else { %>
@@ -140,4 +150,62 @@
   document.getElementById("scrollToTopBtn").addEventListener("click", function() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
+</script>
+
+<!-- === COOKIE BANNER === -->
+<div id="cookieBanner" class="cookie-banner" hidden>
+  <div class="cookie-banner__content">
+    
+    <div class="cookie-banner__text">
+      <p>
+        <strong>Cookies</strong> – używamy plików cookies niezbędnych do prawidłowego
+        działania Serwisu. Za Twoją zgodą możemy używać również cookies
+        analitycznych i marketingowych.
+        <a href="/cookies">Dowiedz się więcej</a>.
+      </p>
+    </div>
+
+    <div class="cookie-banner__actions">
+      <button id="cookieAcceptAll" class="btn-primary">
+        Akceptuj wszystkie
+      </button>
+      <button id="cookieRejectOptional" class="btn-secondary">
+        Odrzuć opcjonalne
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  const STORAGE_KEY = 'bidlis_cookie_consent';
+
+  function getConsent() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); }
+    catch { return null; }
+  }
+
+  function setConsent(value) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+  }
+
+  const banner = document.getElementById('cookieBanner');
+  const consent = getConsent();
+
+  if (!consent && banner) {
+    banner.hidden = false;
+  }
+
+  document.getElementById('cookieAcceptAll')?.addEventListener('click', () => {
+    setConsent({ necessary:true, analytics:true, marketing:true, date:new Date().toISOString() });
+    banner.hidden = true;
+    // тут пізніше можна ініціалізувати GA / Pixel
+  });
+
+  document.getElementById('cookieRejectOptional')?.addEventListener('click', () => {
+    setConsent({ necessary:true, analytics:false, marketing:false, date:new Date().toISOString() });
+    banner.hidden = true;
+  });
+})();
 </script>

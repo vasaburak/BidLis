@@ -1,96 +1,234 @@
 <%- include('../partials/header') %>
+
 <main class="legal-page container">
   <h1>Regulamin serwisu BidLis.pl</h1>
   <p class="legal-meta">Ostatnia aktualizacja: <%= updatedAt %></p>
 
-  <p><strong>WAŻNE:</strong> Niniejszy dokument reguluje zasady korzystania z platformy aukcyjnej <b>BidLis.pl</b> („Serwis”, „Platforma”). Korzystając z Serwisu akceptujesz wszystkie postanowienia Regulaminu. Jeżeli nie akceptujesz – nie korzystaj z Serwisu.</p>
+  <p>
+    <strong>WAŻNE:</strong> Niniejszy dokument reguluje zasady korzystania z platformy aukcyjnej
+    <b>BidLis.pl</b> („Serwis”, „Platforma”). Korzystając z Serwisu akceptujesz wszystkie
+    postanowienia Regulaminu. Jeżeli nie akceptujesz – nie korzystaj z Serwisu.
+  </p>
 
   <h2>1. Dane usługodawcy</h2>
   <p>
-    Usługodawca/Operator: <b><%= settings.companyName || 'BidLis sp. z o.o.' %></b><br>
-    Adres: <%= settings.companyAddress || 'Warszawa, Polska' %><br>
-    NIP/KRS/REGON: <%= settings.companyIds || '—' %><br>
-    E-mail kontaktowy: <a href="mailto:<%= settings.supportEmail || 'kontakt@bidlis.pl' %>"><%= settings.supportEmail || 'kontakt@bidlis.pl' %></a><br>
-    Telefon: <%= settings.supportPhone || '+48 12 345 67 89' %>
+    Usługodawca i Operator Serwisu:
+    <b><%= settings.companyName || 'Vasyl Buriachynskyi, prowadzący działalność gospodarczą pod firmą BidLis' %></b><br>
+    NIP / REGON :
+    <%= settings.companyIds ||'5214149239 / 543785035 ' %><br>
+    E-mail kontaktowy:
+    <a href="mailto:<%= settings.supportEmail || 'kontakt@bidlis.pl' %>">
+      <%= settings.supportEmail || 'kontakt@bidlis.pl' %>
+    </a><br>
+    Telefon:
+    <%= settings.supportPhone ||'+48 572570566' %>
   </p>
 
   <h2>2. Charakter Platformy i relacje umowne</h2>
   <ol>
-    <li>Serwis udostępnia infrastrukturę aukcyjną, a <b>sprzedawcą wszystkich ofert jest BidLis sp. z o.o.</b> („Sprzedawca”). Wystawianie ofert przez podmioty trzecie nie jest dostępne.</li>
-    <li>Produkty mogą należeć do marek zewnętrznych; nazwy i znaki towarowe służą wyłącznie identyfikacji. Użycie nie oznacza powiązania ani sponsorowania.</li>
-    <li>Asortyment może obejmować towary <b>nowe</b>, <b>„jak nowy”</b> (zwroty konsumenckie), <b>powystawowe</b>, z <b>uszkodzonym/otwartym opakowaniem</b>, <b>używane</b>, <b>uszkodzone</b> lub <b>niesprawne</b> (w tym „na części”). <b>Kategoria stanu</b> i ujawnione wady są podawane w opisie oferty.</li>
+    <li>
+      Serwis udostępnia platformę aukcyjną umożliwiającą udział w aukcjach prowadzonych przez Operatora.
+      <b>Sprzedawcą wszystkich ofert dostępnych w Serwisie jest Operator.</b>
+      Wystawianie ofert przez podmioty trzecie nie jest dostępne.
+    </li>
+    <li>
+      Produkty mogą należeć do marek zewnętrznych; nazwy i znaki towarowe służą wyłącznie identyfikacji.
+      Ich użycie nie oznacza powiązania ani sponsorowania.
+    </li>
+    <li>
+      Asortyment może obejmować towary <b>nowe</b>, <b>„jak nowy”</b> (zwroty konsumenckie),
+      <b>powystawowe</b>, z <b>uszkodzonym lub otwartym opakowaniem</b>,
+      <b>używane</b>, <b>uszkodzone</b> lub <b>niesprawne</b> (w tym „na części”).
+      <b>Kategoria stanu</b> oraz ujawnione wady każdorazowo wskazywane są w opisie oferty.
+    </li>
   </ol>
 
   <h2>3. Klasyfikacja stanów i akceptacja</h2>
-<ol>
-  <li><b>NOWY (N):</b> towar fabrycznie nowy, kompletny. Opakowanie może mieć minor uszkodzenia transportowe bez wpływu na produkt.</li>
-  <li><b>JAK NOWY (JN):</b> zwrot konsumencki / minimalne ślady otwarcia; pełna sprawność deklarowana, dopuszczalne ślady rozpakowania.</li>
-  <li><b>POWYSTAWOWY (PW):</b> możliwe ślady ekspozycji/rysy kosmetyczne, kompletność wg opisu.</li>
-  <li><b>OPAKOWANIE USZKODZONE/OTWARTE (OU):</b> produkt sprawny, uszkodzenia/opis dot. głównie opakowania.</li>
-  <li><b>UŻYWANY (U):</b> ślady użytkowania, kompletność i sprawność wg opisu.</li>
-  <li><b>USZKODZONY / NIESPRAWNY / NA CZĘŚCI (D/ND/NC):</b> sprzedaż w stanie istniejącym; wady/niekompletność ujawnione w opisie. <b>Ujawnione wady nie stanowią niezgodności towaru z umową</b> (w zakresie dopuszczalnym przez prawo).</li>
-  <li>Uczestnicząc w aukcji i składając ofertę, Użytkownik potwierdza zapoznanie się z <b>kategorią stanu</b>, opisem ujawnionych wad oraz zakresem kompletności.</li>
-</ol>
-
+  <ol>
+    <li><b>NOWY (N):</b> towar fabrycznie nowy, kompletny. Opakowanie może posiadać drobne uszkodzenia transportowe bez wpływu na produkt.</li>
+    <li><b>JAK NOWY (JN):</b> zwrot konsumencki lub minimalne ślady otwarcia; pełna sprawność deklarowana, dopuszczalne ślady rozpakowania.</li>
+    <li><b>POWYSTAWOWY (PW):</b> możliwe ślady ekspozycji lub rysy kosmetyczne; kompletność zgodnie z opisem.</li>
+    <li><b>OPAKOWANIE USZKODZONE / OTWARTE (OU):</b> produkt sprawny, uszkodzenia dotyczą głównie opakowania.</li>
+    <li><b>UŻYWANY (U):</b> widoczne ślady użytkowania; kompletność i sprawność zgodnie z opisem.</li>
+    <li>
+      <b>USZKODZONY / NIESPRAWNY / NA CZĘŚCI (D/ND/NC):</b>
+      sprzedaż w stanie istniejącym; wady i braki ujawnione w opisie.
+      <b>Ujawnione wady nie stanowią niezgodności towaru z umową</b>
+      w zakresie dopuszczalnym przez obowiązujące przepisy prawa.
+    </li>
+    <li>
+      Składając ofertę w aukcji, Użytkownik potwierdza zapoznanie się z kategorią stanu,
+      opisem ujawnionych wad oraz zakresem kompletności towaru.
+    </li>
+  </ol>
 
   <h2>4. Rejestracja i konto</h2>
   <ol>
-    <li>Rejestracja wymaga podania prawdziwych danych. Operator może żądać weryfikacji (np. e-mail/SMS, dokumenty, płatność weryfikacyjna, AML/KYC).</li>
-    <li>Użytkownik odpowiada za bezpieczeństwo logowania i działania w Koncie. Udostępnianie konta osobom trzecim jest zabronione.</li>
-    <li>Operator może zablokować lub rozwiązać Konto z ważnych powodów (naruszenie prawa/Regulaminu, oszustwo, chargeback, nadużycia, zagrożenia bezpieczeństwa).</li>
+    <li>
+      Rejestracja wymaga podania prawdziwych i aktualnych danych.
+      Operator może stosować podstawowe metody weryfikacji (np. e-mail lub SMS).
+    </li>
+    <li>
+      Użytkownik ponosi odpowiedzialność za bezpieczeństwo dostępu do Konta
+      oraz za wszystkie działania wykonane przy jego użyciu.
+      Udostępnianie Konta osobom trzecim jest zabronione.
+    </li>
+    <li>
+      Operator może zablokować lub usunąć Konto w przypadku naruszenia prawa,
+      Regulaminu, prób oszustwa lub nadużyć.
+    </li>
   </ol>
 
   <h2>5. Zasady licytacji</h2>
   <ol>
-    <li>Złożona oferta jest <b>wiążąca</b>. Wygrywając aukcję, zobowiązujesz się do zapłaty pełnej ceny końcowej (cena wygrywającej oferty + ewentualne opłaty wysyłki/odbioru i podatki, jeżeli dotyczy).</li>
-    <li>Serwis może stosować <b>proxy bidding</b> (automatyczne podbijanie do ustalonego maksimum) oraz mechanizmy anty-sniping (wydłużenie czasu aukcji przy ofertach złożonych tuż przed końcem).</li>
-    <li>Operator może anulować aukcję lub oferty z uzasadnionych przyczyn (błędy oczywiste, naruszenia, usterki techniczne).</li>
+    <li>
+      Złożona oferta jest <b>wiążąca</b>.
+Wygrywając aukcję, Użytkownik zobowiązuje się do zapłaty pełnej ceny końcowej
+(cena wygrywającej oferty + podatek VAT 23% + opłata serwisowa platformy 2 zł
+oraz ewentualne koszty wysyłki).
+    </li>
+    <li>
+      Serwis może stosować mechanizmy <b>proxy bidding</b> oraz
+      zabezpieczenia przed tzw. „snipingiem”.
+    </li>
+    <li>
+      Operator zastrzega sobie prawo do anulowania aukcji lub ofert
+      w przypadku błędów, naruszeń Regulaminu lub problemów technicznych.
+    </li>
   </ol>
 
-  <h2>6. Płatności, saldo i długi</h2>
+  <h2>6. Płatności</h2>
   <ol>
-    <li>Obsługiwane metody: m.in. karta, BLIK, Przelewy24, PayPal; płatności realizują zewnętrzni operatorzy. Operator nie przechowuje pełnych danych kart.</li>
-    <li><b>Saldo konta</b> służy do zabezpieczenia licytacji i rozliczeń w Serwisie. Co do zasady <b>nie służy do bezpośredniej zapłaty za wygrane aukcje</b> (chyba że oferta przewiduje inaczej). Środki mogą być wypłacone, o ile Użytkownik <b>nie ma aktywnych długów</b>.</li>
-    <li>W przypadku <b>braku zapłaty</b> za wygrany przedmiot w terminie <b>5 dni</b> od zakończenia aukcji, Serwis może naliczyć <b>opłatę umowną 30% wartości wygrywającej oferty</b> jako rekompensatę kosztów (dalej „Dług”).</li>
-    <li>Serwis może <b>automatycznie potrącić</b> środki z salda na poczet Długu; przy aktywnym Długu wypłata środków jest <b>zablokowana</b> do czasu spłaty.</li>
-    <li>Nie dopuszcza się częściowych spłat Długu z salda, chyba że Serwis przewidzi inaczej.</li>
+    <li>
+      Płatność za wygraną aukcję następuje po jej zakończeniu,
+      w terminie wskazanym w Serwisie.
+    </li>
+    <li>
+Płatności realizowane są za pośrednictwem zewnętrznego operatora płatności <b>Stripe</b>,
+który może udostępniać metody takie jak karty płatnicze oraz inne dostępne metody płatności
+zgodnie z ofertą operatora.
+    </li>
+    <li>
+      Operator nie przechowuje danych kart płatniczych Użytkowników
+      oraz nie prowadzi salda ani portfela użytkownika.
+Dane płatnicze przetwarzane są wyłącznie przez operatora płatności Stripe
+zgodnie z jego regulaminem oraz polityką bezpieczeństwa.
+      
+Środki pieniężne pobierane są wyłącznie w celu realizacji konkretnego zamówienia.
+    </li>
+ <li>
+ 6a. Brak płatności i zobowiązanie do zapłaty („Dług”)
+
+W przypadku niedokonania płatności za wygraną aukcję
+w terminie wskazanym w Serwisie,
+po stronie Użytkownika powstaje zobowiązanie do zapłaty
+wobec Operatora („Dług”).
+
+Dług ma charakter zobowiązania cywilnoprawnego
+i nie jest zabezpieczony środkami pieniężnymi Użytkownika
+przechowywanymi w Serwisie.
+Operator nie prowadzi salda ani portfela użytkownika
+oraz nie dokonuje potrąceń środków pieniężnych.
+
+Do czasu uregulowania Długu Operator może:
+a) anulować transakcję,
+b) ograniczyć funkcjonalność Konta Użytkownika,
+c) zablokować możliwość udziału Użytkownika w kolejnych aukcjach.
+
+Uregulowanie Długu przywraca pełną funkcjonalność Konta,
+o ile Regulamin nie stanowi inaczej.
+</li>
+<li>
+Do ceny wylicytowanej w aukcji doliczane są następujące opłaty:
+
+<ul>
+<li>podatek VAT w wysokości 23% liczony od ceny wygrywającej oferty</li>
+<li>opłata serwisowa platformy w wysokości 2 zł</li>
+</ul>
+
+Łączna kwota do zapłaty (cena aukcyjna + VAT 23% + opłata platformy 2 zł
+oraz ewentualne koszty dostawy) jest każdorazowo
+prezentowana Użytkownikowi przed dokonaniem płatności.
+</li>
   </ol>
 
   <h2>7. Wysyłka, odbiór i ryzyka</h2>
   <ol>
-    <li>Jeżeli Sprzedającym nie jest Operator, odpowiedzialność za wysyłkę, realizację i wady towaru spoczywa na Sprzedającym.</li>
-    <li>Ryzyko przypadkowej utraty lub uszkodzenia przechodzi zgodnie z prawem i warunkami Sprzedającego. Operator nie odpowiada za opóźnienia kurierów, przerwy u dostawców, strajki, siłę wyższą.</li>
+    <li>
+      Realizacja zamówienia, w tym wysyłka lub odbiór osobisty,
+      odbywa się na zasadach określonych w opisie oferty.
+    </li>
+    <li>
+      Ryzyko przypadkowej utraty lub uszkodzenia towaru przechodzi na Kupującego
+      zgodnie z obowiązującymi przepisami prawa.
+    </li>
   </ol>
 
   <h2>8. Treści zakazane i nadużycia</h2>
-  <p>Zakazane są m.in.: treści bezprawne, naruszające prawa osób trzecich, oszustwa, pranie pieniędzy, obchodzenie opłat, manipulacje cenami, automatyczne boty licytujące bez zgody Operatora.</p>
+  <p>
+    Zabronione jest korzystanie z Serwisu w sposób sprzeczny z prawem,
+    Regulaminem lub dobrymi obyczajami, w szczególności podejmowanie prób oszustwa,
+    manipulowania aukcjami lub wykorzystywania automatycznych botów.
+  </p>
 
   <h2>9. Odpowiedzialność i wyłączenia</h2>
   <ol>
-    <li>W najszerszym zakresie dozwolonym przez prawo Operator świadczy Serwis „<b>as is</b>”. Operator <b>nie gwarantuje</b> nieprzerwanego działania, braku błędów ani pełnej zgodności ofert z opisem – w szczególności, gdy Sprzedającym jest podmiot trzeci.</li>
-    <li>Operator <b>nie odpowiada</b> za utracone korzyści, szkody pośrednie, dane, zakłócenia działalności, opóźnienia przewoźników, działania Sprzedających/Kupujących, decyzje kurierskie i celne, chyba że przepisy bezwzględnie stanowią inaczej.</li>
-    <li>Łączna odpowiedzialność Operatora wobec Użytkownika jest ograniczona do kwoty ostatniej zapłaconej przez Użytkownika opłaty na rzecz Operatora (np. prowizji), nie obejmuje wartości towarów/aukcji, gdy Operatorem nie jest Sprzedawca.</li>
+    <li>
+      Operator świadczy Serwis w modelu „<b>as is</b>”,
+      w najszerszym zakresie dopuszczalnym przez prawo.
+    </li>
+    <li>
+      Operator nie ponosi odpowiedzialności za przerwy techniczne,
+      utracone korzyści ani szkody pośrednie,
+      z zastrzeżeniem bezwzględnie obowiązujących przepisów prawa.
+    </li>
   </ol>
 
   <h2>10. Prawa konsumenta</h2>
   <ol>
-    <li>Jeżeli Operatorem jest Sprzedawca (BidLis jako „sprzedawca”), stosujemy przepisy o umowach zawieranych na odległość, w tym prawo odstąpienia w terminie 14 dni – z ustawowymi wyjątkami (np. rzeczy szybko psujące się, spersonalizowane, zapieczętowane po otwarciu itp.). Szczegóły w sekcji „Zwroty i reklamacje”.</li>
-    <li>W przypadku aukcji, które spełniają kryteria aukcji publicznej lub gdy Sprzedawcą jest podmiot trzeci, prawo odstąpienia może <b>nie przysługiwać</b> – decydują przepisy i warunki Sprzedającego.</li>
-    <li>W zakresie dozwolonym przez prawo dla towarów używanych/odnowionych okres odpowiedzialności Sprzedawcy za niezgodność towaru z umową może zostać <b>skrócony do 12 miesięcy</b>, jeżeli zostanie to wyraźnie wskazane w opisie oferty.</li>
-    <li>W przypadku ofert z wyraźnie ujawnionymi wadami (np. „uszkodzony”, „niesprawny”, „na części”) – <b>ujawnione wady</b> nie mogą stanowić podstawy roszczeń z tytułu niezgodności towaru z umową; nie wyłącza to odpowiedzialności za wady nieujawnione lub inne niezgodności.</li>
-</ol>
+    <li>
+      W przypadku gdy Użytkownik jest konsumentem,
+      zastosowanie mają przepisy o umowach zawieranych na odległość,
+      w tym prawo odstąpienia od umowy w terminie 14 dni,
+      z ustawowymi wyjątkami.
+    </li>
+    <li>
+      Dla towarów używanych lub z ujawnionymi wadami,
+      odpowiedzialność za niezgodność towaru z umową
+      może być ograniczona w zakresie dopuszczalnym przez prawo,
+      zgodnie z informacjami zawartymi w opisie oferty.
+    </li>
+  </ol>
 
   <h2>11. Własność intelektualna</h2>
-  <p>Znaki, logo i treści w Serwisie są chronione. Użytkownik otrzymuje niewyłączną, odwołalną licencję na korzystanie z Serwisu zgodnie z Regulaminem. Kopiowanie i scrapowanie bez zgody zabronione.</p>
+  <p>
+    Wszelkie treści, znaki i materiały dostępne w Serwisie
+    podlegają ochronie prawnej.
+    Ich kopiowanie lub wykorzystywanie bez zgody Operatora jest zabronione.
+  </p>
 
   <h2>12. Zmiany Regulaminu</h2>
-  <p>Operator może zmienić Regulamin z ważnych powodów (np. zmiana prawa, funkcjonalności). O zmianach poinformuje w Serwisie; korzystanie po dacie wejścia w życie oznacza akceptację.</p>
+  <p>
+    Operator może dokonywać zmian Regulaminu z ważnych przyczyn,
+    informując o nich w Serwisie.
+    Korzystanie z Serwisu po wejściu zmian w życie oznacza ich akceptację.
+  </p>
 
   <h2>13. Prawo właściwe i spory</h2>
-  <p>Prawem właściwym jest prawo polskie. Sądy właściwe miejscowo dla siedziby Operatora, z zastrzeżeniem bezwzględnie obowiązujących uprawnień konsumentów. Konsument może skorzystać z pozasądowego rozwiązywania sporów (ODR UE: <a href="https://ec.europa.eu/consumers/odr">ec.europa.eu/consumers/odr</a>).</p>
+  <p>
+    Prawem właściwym jest prawo polskie.
+    Konsument może skorzystać z pozasądowych sposobów rozwiązywania sporów,
+    w tym platformy ODR UE:
+    <a href="https://ec.europa.eu/consumers/odr">ec.europa.eu/consumers/odr</a>.
+  </p>
 
   <h2>14. Kontakt</h2>
-  <p>Kontakt: <a href="mailto:<%= settings.supportEmail || 'kontakt@bidlis.pl' %>"><%= settings.supportEmail || 'kontakt@bidlis.pl' %></a></p>
+  <p>
+    Kontakt:
+    <a href="mailto:<%= settings.supportEmail || 'kontakt@bidlis.pl' %>">
+      <%= settings.supportEmail || 'kontakt@bidlis.pl' %>
+    </a>
+  </p>
 </main>
 
 <style>.legal-page{max-width:920px;margin:30px auto;padding:0 16px}.legal-meta{color:#666;font-size:13px;margin:-6px 0 16px}</style>

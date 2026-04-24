@@ -6,6 +6,18 @@ const Lot = require('../models/lot');
 const Invoice = require('../models/invoice');
 const mongoose = require('mongoose');
 const ensureRole = require('./middleware/ensureRole');
+const Receipt = require('../models/Receipt'); // якщо ще не доданий
+const PDFDocument = require('pdfkit');
+const fs = require('fs');
+const User = require('../models/user');
+const { sendEmail } = require('../utils/mail/mailer');
+
+
+const {
+  sendOrderShippedNotification,
+  sendReadyForPickupNotification
+} = require('../utils/mail/events');
+
 
 
 // safe Inventory attach (працює і коли модель уже скомпільована)
@@ -112,7 +124,6 @@ async function bulkDeleteHandler(req, res) {
 
     const deletableIds = ids.filter(id => !hasDebt.has(id));   // ✅ було відсутнє — причина падіння
     const blockedIds   = ids.filter(id =>  hasDebt.has(id));
-
     if (deletableIds.length === 0) {
       req.session.error = 'Wybrane licytacje mają aktywne zobowiązania — usuwanie wstrzymane.';
       return res.redirect('/admin/lots?section=' + (req.session.lastSection || 'published'));
@@ -166,15 +177,22 @@ async function handleMarkCollected(req, res) {
 }
 
 
-
 router.post('/admin/mark-collected/:id', isLoggedIn, isAdmin, handleMarkCollected);
 router.post('/mark-collected/:id', isLoggedIn, isAdmin, handleMarkCollected); // якщо треба окремо
 
 
 async function handleAddTracking(req, res) {
-  try {
+  console.log('🔥 handleAddTracking HIT', {
+    url: req.originalUrl,
+    body: req.body,
+    params: req.params
+  });
+
+try {
     const { trackingNumber } = req.body;
-    const lot = await Lot.findById(req.params.id);
+const lot = await Lot.findById(req.params.id)
+  .populate({ path: 'winner', select: 'email name phone' });
+
     if (!lot) 
     return res.redirect('/admin/lots?section=' + (req.session.lastSection || 'awaiting_courier'));
     if (!trackingNumber || !trackingNumber.trim()) {
@@ -188,10 +206,29 @@ lot.deliveryDetails = lot.deliveryDetails || {};
 lot.deliveryDetails.trackingNumber = trackingNumber.trim();
 lot.orderStatus = 'in_transit';
 stampSectionDate(lot, 'in_transit');              // ✅
+
 await lot.save();
 
-    req.session.success = '🚚 Numer przesyłki dodany. Status: w drodze.';
-    return res.redirect('/admin/lots?section=' + (req.session.lastSection || 'awaiting_courier'));
+console.log('🧨 BEFORE sendOrderShippedNotification');
+
+console.log('DEBUG EMAIL SHIPPED', {
+  lotId: lot._id,
+  winner: lot.winner,
+  email: lot.winner?.email,
+  deliveryMethod: lot.deliveryMethod,
+  tracking: lot.deliveryDetails?.trackingNumber
+});
+
+
+console.log('📧 SENDING SHIPPED EMAIL TO:', lot.winner?.email);
+
+// 📧 EMAIL: замовлення відправлено
+sendOrderShippedNotification({ lot }).catch(console.error);
+
+
+req.session.success = '🚚 Numer przesyłki dodany. Status: w drodze.';
+return res.redirect('/admin/lots?section=' + (req.session.lastSection || 'awaiting_courier'));
+
   } catch (e) {
     console.error('add-tracking error:', e);
     req.session.error = 'Błąd przy dodawaniu numeru przesyłki.';
@@ -407,10 +444,15 @@ router.post('/mark-ready-pickup/:id', isLoggedIn, isAdmin, async (req, res) => {
    // /admin/mark-ready-pickup/:id
 lot.orderStatus = 'ready_for_pickup';
 stampSectionDate(lot, 'ready_for_pickup_list');   // ✅ ДАТА ВХОДУ В СЕКЦІЮ
+
 await lot.save();
 
-    req.session.success = '✅ Лот готовий до самовивозу.';
-    res.redirect('/admin/lots?section=' + (req.session.lastSection || 'ready_for_pickup_list'));
+// 📧 EMAIL: готово до самовивозу
+sendReadyForPickupNotification({ lot }).catch(console.error);
+
+req.session.success = '✅ Лot gotowy do odbioru.';
+res.redirect('/admin/lots?section=' + (req.session.lastSection || 'ready_for_pickup_list'));
+
   } catch (e) {
     console.error('mark-ready-pickup error:', e);
     req.session.error = 'Błąd przy oznaczaniu gotowości do odbioru.';
@@ -930,6 +972,18 @@ const sortObj =
 
   const lots = await Lot.find(query).sort(sortObj);
 
+const receipts = await Receipt.find({}).lean();
+
+const receiptMap = {};
+receipts.forEach(r => {
+  receiptMap[String(r.lot)] = r.receiptSent;
+});
+
+lots.forEach(lot => {
+  lot.receiptSent = receiptMap[String(lot._id)] || false;
+});
+
+
 // Після const lots = await Lot.find(query).sort(sortObj);
 
 if (section === 'won_awaiting_customer') {
@@ -1252,11 +1306,17 @@ router.post('/delete/:id', async (req, res) => {
 
 router.post('/lots/:id/duplicate', isAdmin, async (req, res) => {
   try {
-    const oldLot = await Lot.findById(req.params.id).lean();
+
+const oldLot = await Lot.findById(req.params.id);
+console.log('PACKAGE SIZE:', oldLot.packageSize);
+
     if (!oldLot) {
       req.session.error = 'Nie znaleziono licytacji.';
       return res.redirect('/admin/lots');
     }
+
+const startTime = new Date(req.body.startTime);
+const now = new Date();
 
     // 🧼 Створюємо чистий лот з новими значеннями від адміна
     const duplicatedFields = {
@@ -1265,7 +1325,17 @@ router.post('/lots/:id/duplicate', isAdmin, async (req, res) => {
       fullDescription: req.body.fullDescription,
       category: req.body.category,
       condition: req.body.condition,
-      group: oldLot.group,
+group: 'green',
+isPublished: false,
+packageSize: {
+  lengthCm: oldLot.length || oldLot.packageSize?.lengthCm || null,
+  widthCm: oldLot.width || oldLot.packageSize?.widthCm || null,
+  heightCm: oldLot.height || oldLot.packageSize?.heightCm || null
+},
+
+length: oldLot.length,
+width: oldLot.width,
+height: oldLot.height,
       startingPrice: Number(req.body.startingPrice),
       minBidStep: Number(req.body.minBidStep),
       currentPrice: Number(req.body.startingPrice),
@@ -1277,8 +1347,9 @@ router.post('/lots/:id/duplicate', isAdmin, async (req, res) => {
         delivery: !!req.body['location.delivery']
       },
       deliveryMethod: oldLot.deliveryMethod,
-      startTime: new Date(req.body.startTime),
-      endTime: new Date(req.body.endTime),
+startTime: null,
+endTime: null,
+
       status: 'active',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -1291,7 +1362,38 @@ router.post('/lots/:id/duplicate', isAdmin, async (req, res) => {
     duplicatedFields.lotNumber = `LOT-${randomSuffix}`;
 
     // 🔁 Створюємо новий лот
-    await Lot.create(duplicatedFields);
+
+const newLot = await Lot.create(duplicatedFields);
+// 📦 ПЕРЕПРИВ’ЯЗКА INVENTORY (ВАЖЛИВО)
+
+// 🔧 ПРИМУСОВО ПЕРЕНОСИМО РОЗМІРИ
+newLot.length = oldLot.length;
+newLot.width = oldLot.width;
+newLot.height = oldLot.height;
+
+newLot.packageSize = {
+  lengthCm: oldLot.length,
+  widthCm: oldLot.width,
+  heightCm: oldLot.height
+};
+
+// важливо для mongoose
+newLot.markModified('packageSize');
+
+await newLot.save();
+
+
+
+const oldInventory = await Inventory.findOne({ lot: oldLot._id });
+
+if (oldInventory && req.body.deleteOriginal === 'true') {
+  oldInventory.lot = newLot._id;
+  await oldInventory.save();
+}
+
+
+// ✅ Визначаємо, куди піде лот (scheduled чи published)
+
 
     // 🗑 Якщо обрано видалити попередній лот
     if (req.body.deleteOriginal === 'true') {
@@ -1553,12 +1655,82 @@ async function lotDetailsHandler(req, res) {
       service: dd.service || null,
       price: (typeof dd.price === 'number') ? dd.price : null,
       trackingNumber: dd.trackingNumber || null,
-      city: (lot.location && lot.location.city) ? lot.location.city : null
-    };
+city: firstNonEmpty(
+  dd.city,
+  dd.town,
+  dd.miejscowosc,
+  lot.deliveryDetails?.city,
+  lot.city,
+  lot.location?.city
+)
+   };
 
-
+console.log('📦 DELIVERY DEBUG', {
+  dd_city: dd.city,
+  lot_delivery_city: lot.deliveryDetails?.city,
+  lot_city: lot.city,
+  location_city: lot.location?.city,
+  final_city: delivery.city
+});
 
     const timeline = lot.sectionDates || {};
+
+
+
+// 💰 PAYMENT BREAKDOWN (admin view)
+let payment = null;
+
+const serviceFeeDefault = 2;
+
+if (lot.paymentBreakdown && typeof lot.paymentBreakdown === 'object') {
+
+  const price = Number(lot.paymentBreakdown.price || lot.currentPrice || 0);
+  const serviceFee = Number(
+    lot.paymentBreakdown.serviceFee !== undefined
+      ? lot.paymentBreakdown.serviceFee
+      : serviceFeeDefault
+  );
+
+  const deliveryCost = Number(lot.paymentBreakdown.delivery || 0);
+  const debt = Number(lot.paymentBreakdown.debt || 0);
+
+  const baseAmount = price + deliveryCost + serviceFee;
+  const vat = Math.round(baseAmount * 0.23 * 100) / 100;
+
+  payment = {
+    price,
+    vat,
+    serviceFee,
+    delivery: deliveryCost,
+    debt,
+    total: Math.round((baseAmount + vat + debt) * 100) / 100
+  };
+
+} else {
+
+  // Fallback для старих лотів (щоб нічого не ламалось)
+
+  const price = Number(lot.currentPrice || 0);
+  const serviceFee = serviceFeeDefault;
+  const deliveryCost =
+    (delivery && typeof delivery.price === 'number')
+      ? delivery.price
+      : 0;
+
+  const baseAmount = price + deliveryCost + serviceFee;
+  const vat = Math.round(baseAmount * 0.23 * 100) / 100;
+
+  payment = {
+    price,
+    vat,
+    serviceFee,
+    delivery: deliveryCost,
+    debt: 0,
+    total: Math.round((baseAmount + vat) * 100) / 100
+  };
+}
+
+const receipt = await Receipt.findOne({ lot: lot._id }).lean();
 
     res.set('Content-Type', 'text/html; charset=utf-8');
     return res.render(
@@ -1566,15 +1738,17 @@ async function lotDetailsHandler(req, res) {
   {
     lot,
     inv,
-    computed: {
-      barcode,
-      warehouseSection,
-      winner,
-      delivery,
-      timeline,
-      // 👉 нове поле для шаблону
-      packageDims: dims ? dims.pretty : null
-    }
+computed: {
+  barcode,
+  warehouseSection,
+  winner,
+  delivery,
+  timeline,
+  packageDims: dims ? dims.pretty : null,
+  payment,
+  receiptSent: receipt?.receiptSent || false
+}
+
   },
       (err, html) => {
         if (err) {
@@ -1592,4 +1766,804 @@ async function lotDetailsHandler(req, res) {
 router.get('/admin/lots/:id/details', isLoggedIn, isAdmin, lotDetailsHandler);
 router.get('/lots/:id/details',       isLoggedIn, isAdmin, lotDetailsHandler);
 
+router.post('/test/add-tracking/:id', isLoggedIn, isAdmin, handleAddTracking);
+
+
+router.post('/send-receipt/:id', isLoggedIn, isAdmin, async (req, res) => {
+  try {
+    const lot = await Lot.findById(req.params.id)
+      .populate('winner')
+      .lean();
+
+    if (!lot) return res.status(404).send('Lot not found');
+    if (!lot.winner) return res.status(400).send('No buyer');
+
+    const pb = lot.paymentBreakdown || {};
+
+    const price = Number(pb.price || lot.currentPrice || 0);
+    const serviceFee = Number(pb.serviceFee || 2);
+    const delivery = Number(pb.delivery || 0);
+    const debt = Number(pb.debt || 0);
+
+    // ===== VAT ROZBICIE =====
+    const lotNet = price;
+    const lotVat = +(lotNet * 0.23).toFixed(2);
+    const lotGross = +(lotNet + lotVat).toFixed(2);
+
+    const serviceNet = serviceFee;
+    const serviceVat = +(serviceNet * 0.23).toFixed(2);
+    const serviceGross = +(serviceNet + serviceVat).toFixed(2);
+
+    const deliveryNet = delivery;
+    const deliveryVat = +(deliveryNet * 0.23).toFixed(2);
+    const deliveryGross = +(deliveryNet + deliveryVat).toFixed(2);
+
+    const totalNet = lotNet + serviceNet + deliveryNet;
+    const totalVat = lotVat + serviceVat + deliveryVat;
+    const totalGross = totalNet + totalVat + debt;
+
+    const receiptNumber = 'PAR-' + Date.now();
+
+    const receipt = await Receipt.create({
+      lot: lot._id,
+      buyerName: lot.winner?.name || lot.winner?.fullName || '',
+      buyerEmail: lot.winner.email || '',
+      buyerPhone: lot.winner.phone || '',
+      lotNumber: lot.lotNumber || '',
+      lotTitle: lot.title || '',
+price: lotNet,
+vat: lotVat,
+serviceFee: serviceNet,
+delivery: deliveryNet,
+debt: debt,
+total: totalGross,
+      receiptNumber,
+      issuedAt: new Date()
+    });
+
+    // ===== PDF =====
+    const fileName = `${receiptNumber}.pdf`;
+    const filePath = path.join(__dirname, '../public/receipts', fileName);
+
+    const doc = new PDFDocument({ margin: 40 });
+    doc.pipe(fs.createWriteStream(filePath));
+
+    const fontPath = path.join(__dirname, '../assets/fonts/NotoSans-Regular.ttf');
+    doc.registerFont('NotoSans', fontPath);
+    doc.font('NotoSans');
+
+    const logoPath = path.join(__dirname, '../public/img/logo.png');
+
+    const left = 50;
+    const right = 550;
+    let y = 50;
+
+// ===== HEADER =====
+const logoWidth = 110;
+const logoX = 400;
+
+doc.image(logoPath, logoX, y, { width: logoWidth });
+
+// висота логотипу рахується автоматично
+const logoHeight = doc.currentLineHeight() + 60;
+
+// текст зліва
+doc.fontSize(11);
+doc.text(`Paragon numer: ${receiptNumber}`, left, y);
+doc.text(`Data wystawienia: ${new Date().toLocaleDateString('pl-PL')}`, left);
+doc.text(`Data sprzedaży: ${new Date().toLocaleDateString('pl-PL')}`, left);
+
+// беремо максимальну висоту між логотипом і текстом
+y += 100;
+
+// ЛІНІЯ тепер гарантовано нижче
+doc.moveTo(left, y).lineTo(right, y).stroke();
+
+y += 20;
+
+
+    // ===== SELLER =====
+    doc.fontSize(12).text('Sprzedawca', left, y, { underline: true });
+    doc.fontSize(10);
+    doc.text('Vasyl Buriachynskyi', left, y + 15);
+    doc.text('ul. Marcina Kasprzaka 31/119');
+    doc.text('01-234 Warszawa, Polska');
+    doc.text('NIP 5214149239');
+    doc.text('kontakt@bidlis.pl');
+    doc.text('+48 572 570 566');
+
+    // ===== BUYER =====
+    const buyerX = 320;
+
+    doc.fontSize(12).text('Nabywca', buyerX, y, { underline: true });
+    doc.fontSize(10);
+    doc.text(receipt.buyerName, buyerX, y + 15);
+    doc.text(receipt.buyerEmail);
+    doc.text(receipt.buyerPhone || '-');
+    doc.text(`Nr lotu: ${receipt.lotNumber}`);
+
+    y += 140;
+
+    doc.moveTo(left, y).lineTo(right, y).stroke();
+    y += 20;
+
+    // ===== TABLE HEADER =====
+    doc.fontSize(10);
+    doc.text('LP', 50, y);
+    doc.text('Nazwa towaru / usługi', 80, y);
+    doc.text('Netto', 350, y);
+    doc.text('VAT 23%', 420, y);
+    doc.text('Brutto', 480, y);
+
+    y += 15;
+    doc.moveTo(left, y).lineTo(right, y).stroke();
+    y += 10;
+
+    let lp = 1;
+
+    // ===== LOT =====
+    doc.text(lp++, 50, y);
+    doc.text(receipt.lotTitle, 80, y, { width: 240 });
+    doc.text(lotNet.toFixed(2), 350, y);
+    doc.text(lotVat.toFixed(2), 420, y);
+    doc.text(lotGross.toFixed(2), 480, y);
+
+    y += doc.heightOfString(receipt.lotTitle, { width: 240 }) + 10;
+
+    // ===== SERVICE =====
+    doc.text(lp++, 50, y);
+    doc.text('Opłata serwisowa', 80, y);
+    doc.text(serviceNet.toFixed(2), 350, y);
+    doc.text(serviceVat.toFixed(2), 420, y);
+    doc.text(serviceGross.toFixed(2), 480, y);
+
+    y += 20;
+
+    // ===== DELIVERY =====
+    if (deliveryNet > 0) {
+      doc.text(lp++, 50, y);
+      doc.text('Dostawa', 80, y);
+      doc.text(deliveryNet.toFixed(2), 350, y);
+      doc.text(deliveryVat.toFixed(2), 420, y);
+      doc.text(deliveryGross.toFixed(2), 480, y);
+      y += 20;
+    }
+
+    // ===== DEBT =====
+    if (debt > 0) {
+      doc.text(lp++, 50, y);
+      doc.text('Poprzednie zadłużenie', 80, y);
+      doc.text('-', 350, y);
+      doc.text('-', 420, y);
+      doc.text(debt.toFixed(2), 480, y);
+      y += 20;
+    }
+
+    // ===== PODSUMOWANIE =====
+    y += 10;
+    doc.moveTo(300, y).lineTo(right, y).stroke();
+    y += 10;
+
+    doc.fontSize(11);
+    doc.text('Suma netto:', 350, y);
+    doc.text(totalNet.toFixed(2), 480, y);
+
+    y += 15;
+    doc.text('VAT 23%:', 350, y);
+    doc.text(totalVat.toFixed(2), 480, y);
+
+    y += 15;
+    doc.fontSize(13);
+    doc.text('RAZEM DO ZAPŁATY:', 350, y);
+    doc.text(totalGross.toFixed(2) + ' zł', 480, y);
+
+    y += 40;
+
+    doc.fontSize(9)
+      .fillColor('gray')
+      .text(
+        'Dokument wygenerowany automatycznie przez platformę BidLis.',
+        50,
+        y,
+        { align: 'center', width: 500 }
+      );
+
+    doc.end();
+
+    await Receipt.findByIdAndUpdate(receipt._id, {
+      pdfPath: `/receipts/${fileName}`
+    });
+console.log('📧 TRY SEND RECEIPT EMAIL', receipt.buyerEmail);
+
+await sendEmail({
+  to: receipt.buyerEmail,
+  subject: `Potwierdzenie zakupu ${receipt.receiptNumber}`,
+html: `
+<div style="font-family: Arial, sans-serif; line-height:1.6; color:#222; max-width:600px; margin:auto">
+
+  <h2 style="color:#111">Potwierdzenie zakupu – BidLis</h2>
+
+  <p>
+    Dziękujemy za dokonanie zakupu na platformie <strong>BidLis</strong>.
+  </p>
+
+  <p>
+    Dokument potwierdzający transakcję został wygenerowany i dołączony do tej wiadomości.
+  </p>
+
+  <p>
+    <strong>Numer dokumentu:</strong> ${receipt.receiptNumber}
+  </p>
+
+  <p>
+    W przypadku pytań dotyczących zamówienia prosimy o kontakt z naszym zespołem wsparcia.
+  </p>
+
+  <p style="margin-top:30px">
+    Z poważaniem,<br>
+    <strong>Zespół BidLis</strong>
+  </p>
+
+  <hr style="margin-top:40px">
+
+  <p style="font-size:12px; color:#666">
+    Ta wiadomość została wygenerowana automatycznie przez system BidLis.
+  </p>
+
+</div>
+`,
+
+  attachments: [
+    {
+      filename: fileName,
+      path: `https://bidlis.pl/receipts/${fileName}`
+    }
+  ]
+});
+
+await Receipt.findByIdAndUpdate(receipt._id, {
+  receiptSent: true
+});
+
+    return res.redirect('/admin/lots?section=' + (req.body.section || 'awaiting_payment_confirm'));
+
+  } catch (err) {
+    console.error('Receipt error:', err);
+    return res.status(500).send('Server error');
+  }
+});
+
+
+router.post('/send-receipt-group/:id', isLoggedIn, isAdmin, async (req, res) => {
+  try {
+
+    const lot = await Lot.findById(req.params.id)
+      .populate('winner')
+      .lean();
+
+    if (!lot) return res.status(404).send('Lot not found');
+
+    // якщо лот без групи → використовуємо стандартний чек
+    if (!lot.groupToken) {
+      return res.redirect('/admin/send-receipt/' + lot._id);
+    }
+
+    // знайти всі лоти групи
+    const groupLots = await Lot.find({
+      groupToken: lot.groupToken
+    }).populate('winner').lean();
+
+    if (!groupLots.length) {
+      return res.status(404).send('Group lots not found');
+    }
+
+    const buyer = groupLots[0].winner;
+
+    // ===== РАХУЄМО СУМИ =====
+
+    let lotNet = 0;
+
+    groupLots.forEach(l => {
+      lotNet += Number(l.currentPrice || 0);
+    });
+
+    const serviceNet = 2; // одна комісія
+    const deliveryNet = Number(groupLots[0]?.paymentBreakdown?.delivery || 0);
+    const debt = Number(groupLots[0]?.paymentBreakdown?.debt || 0);
+
+    const lotVat = +(lotNet * 0.23).toFixed(2);
+    const serviceVat = +(serviceNet * 0.23).toFixed(2);
+    const deliveryVat = +(deliveryNet * 0.23).toFixed(2);
+
+    const lotGross = lotNet + lotVat;
+    const serviceGross = serviceNet + serviceVat;
+    const deliveryGross = deliveryNet + deliveryVat;
+
+    const totalNet = lotNet + serviceNet + deliveryNet;
+    const totalVat = lotVat + serviceVat + deliveryVat;
+    const totalGross = totalNet + totalVat + debt;
+
+    const receiptNumber = 'PAR-GRP-' + Date.now();
+
+    const receipt = await Receipt.create({
+      lot: lot._id,
+      buyerName: buyer?.name || buyer?.fullName || '',
+      buyerEmail: buyer?.email || '',
+      buyerPhone: buyer?.phone || '',
+      lotNumber: 'GROUP',
+      lotTitle: 'Zakup grupowy',
+price: lotNet,
+vat: lotVat,
+serviceFee: serviceNet,
+delivery: deliveryNet,
+debt: debt,
+total: totalGross,
+      receiptNumber,
+      issuedAt: new Date()
+    });
+
+    // ===== PDF =====
+
+    const fileName = `${receiptNumber}.pdf`;
+    const filePath = path.join(__dirname, '../public/receipts', fileName);
+
+    const doc = new PDFDocument({ margin: 40 });
+    doc.pipe(fs.createWriteStream(filePath));
+
+    const fontPath = path.join(__dirname, '../assets/fonts/NotoSans-Regular.ttf');
+    doc.registerFont('NotoSans', fontPath);
+    doc.font('NotoSans');
+
+    const logoPath = path.join(__dirname, '../public/img/logo.png');
+
+    const left = 50;
+    const right = 550;
+    let y = 50;
+
+    const logoWidth = 110;
+    const logoX = 400;
+
+    doc.image(logoPath, logoX, y, { width: logoWidth });
+
+    doc.fontSize(11);
+    doc.text(`Paragon numer: ${receiptNumber}`, left, y);
+    doc.text(`Data wystawienia: ${new Date().toLocaleDateString('pl-PL')}`, left);
+
+    y += 100;
+    doc.moveTo(left, y).lineTo(right, y).stroke();
+    y += 20;
+
+   // ===== SELLER =====
+    doc.fontSize(12).text('Sprzedawca', left, y, { underline: true });
+    doc.fontSize(10);
+    doc.text('Vasyl Buriachynskyi', left, y + 15);
+    doc.text('ul. Marcina Kasprzaka 31/119');
+    doc.text('01-234 Warszawa, Polska');
+    doc.text('NIP 5214149239');
+    doc.text('kontakt@bidlis.pl');
+    doc.text('+48 572 570 566');
+
+    // ===== BUYER =====
+    const buyerX = 320;
+
+    doc.fontSize(12).text('Nabywca', buyerX, y, { underline: true });
+    doc.fontSize(10);
+    doc.text(receipt.buyerName, buyerX, y + 15);
+    doc.text(receipt.buyerEmail);
+    doc.text(receipt.buyerPhone || '-');
+    doc.text(`Nr lotu: ${receipt.lotNumber}`);
+
+    y += 140;
+
+    doc.moveTo(left, y).lineTo(right, y).stroke();
+    y += 20;
+
+
+
+    doc.fontSize(10);
+
+    doc.text('LP', 50, y);
+    doc.text('Lot', 80, y);
+    doc.text('Netto', 350, y);
+    doc.text('VAT', 420, y);
+    doc.text('Brutto', 480, y);
+
+    y += 15;
+    doc.moveTo(left, y).lineTo(right, y).stroke();
+    y += 10;
+
+    let lp = 1;
+
+
+for (const l of groupLots) {
+
+  const net = Number(l.currentPrice || 0);
+  const vat = +(net * 0.23).toFixed(2);
+  const gross = net + vat;
+
+  const title = `${l.lotNumber} – ${l.title}`;
+
+  doc.text(lp++, 50, y);
+
+  const titleHeight = doc.heightOfString(title, { width: 240 });
+
+  doc.text(title, 80, y, { width: 240 });
+
+  doc.text(net.toFixed(2), 350, y);
+  doc.text(vat.toFixed(2), 420, y);
+  doc.text(gross.toFixed(2), 480, y);
+
+  y += titleHeight + 10;
+}
+
+// ===== SERVICE =====
+doc.text(lp++, 50, y);
+doc.text('Opłata serwisowa', 80, y);
+
+doc.text(serviceNet.toFixed(2), 350, y);
+doc.text(serviceVat.toFixed(2), 420, y);
+doc.text(serviceGross.toFixed(2), 480, y);
+
+y += 20;
+
+
+// ===== DELIVERY =====
+if (deliveryNet > 0) {
+
+  doc.text(lp++, 50, y);
+  doc.text('Dostawa', 80, y);
+
+  doc.text(deliveryNet.toFixed(2), 350, y);
+  doc.text(deliveryVat.toFixed(2), 420, y);
+  doc.text(deliveryGross.toFixed(2), 480, y);
+
+  y += 20;
+}
+
+
+// ===== DEBT =====
+if (debt > 0) {
+
+  doc.text(lp++, 50, y);
+  doc.text('Poprzednie zadłużenie', 80, y);
+
+  doc.text('-', 350, y);
+  doc.text('-', 420, y);
+  doc.text(debt.toFixed(2), 480, y);
+
+  y += 20;
+}
+
+// ===== PODSUMOWANIE =====
+
+y += 10;
+doc.moveTo(300, y).lineTo(right, y).stroke();
+y += 10;
+
+doc.fontSize(11);
+
+doc.text('Suma netto:', 350, y);
+doc.text(totalNet.toFixed(2), 480, y);
+
+y += 15;
+
+doc.text('VAT 23%:', 350, y);
+doc.text(totalVat.toFixed(2), 480, y);
+
+y += 15;
+
+doc.fontSize(13);
+
+doc.text('RAZEM DO ZAPŁATY:', 350, y);
+doc.text(totalGross.toFixed(2) + ' zł', 480, y);
+
+y += 40;
+
+doc.fontSize(9)
+  .fillColor('gray')
+  .text(
+    'Dokument wygenerowany automatycznie przez platformę BidLis.',
+    50,
+    y,
+    { align: 'center', width: 500 }
+  );
+
+
+    doc.end();
+
+    await Receipt.findByIdAndUpdate(receipt._id, {
+      pdfPath: `/receipts/${fileName}`
+    });
+
+
+await sendEmail({
+  to: receipt.buyerEmail,
+  subject: `Potwierdzenie zakupu ${receipt.receiptNumber}`,
+html: `
+<div style="font-family: Arial, sans-serif; line-height:1.6; color:#222; max-width:600px; margin:auto">
+
+  <h2 style="color:#111">Potwierdzenie zakupu – BidLis</h2>
+
+  <p>
+    Dziękujemy za dokonanie zakupu na platformie <strong>BidLis</strong>.
+  </p>
+
+  <p>
+    Dokument potwierdzający transakcję został wygenerowany i dołączony do tej wiadomości.
+  </p>
+
+  <p>
+    <strong>Numer dokumentu:</strong> ${receipt.receiptNumber}
+  </p>
+
+  <p>
+    W przypadku pytań dotyczących zamówienia prosimy o kontakt z naszym zespołem wsparcia.
+  </p>
+
+  <p style="margin-top:30px">
+    Z poważaniem,<br>
+    <strong>Zespół BidLis</strong>
+  </p>
+
+  <hr style="margin-top:40px">
+
+  <p style="font-size:12px; color:#666">
+    Ta wiadomość została wygenerowana automatycznie przez system BidLis.
+  </p>
+
+</div>
+`,
+
+      attachments: [
+ 
+       {
+          filename: fileName,
+          path: `https://bidlis.pl/receipts/${fileName}`
+        }
+      ]
+    });
+
+// позначити чек як відправлений
+await Receipt.findByIdAndUpdate(receipt._id, {
+  receiptSent: true
+});
+
+// позначити всі лоти групи
+await Lot.updateMany(
+  { groupToken: lot.groupToken },
+  { $set: { receiptSent: true } }
+);
+
+    return res.redirect('/admin/lots');
+
+  } catch (err) {
+
+    console.error('Group receipt error:', err);
+    res.status(500).send('Server error');
+
+  }
+});
+router.post('/group-delivery/create-checkout', isLoggedIn, async (req, res) => {
+  try {
+
+    const {
+      lotIds,
+      finalAmount
+    } = req.body;
+
+    if (!Array.isArray(lotIds) || !lotIds.length) {
+      return res.status(400).send("Brak licytacji do opłaty.");
+    }
+
+    const lots = await Lot.find({
+      _id: { $in: lotIds },
+      winner: req.user._id
+    });
+
+    if (!lots.length) {
+      return res.status(404).send("Nie znaleziono licytacji.");
+    }
+
+    const amountInCents = Math.round(Number(finalAmount) * 100);
+
+    const session = await stripe.checkout.sessions.create({
+      payment_method_types: ['card', 'blik'],
+      mode: 'payment',
+
+      line_items: [
+        {
+          price_data: {
+            currency: 'pln',
+            product_data: {
+              name: `BidLis — płatność za ${lots.length} licytacji`
+            },
+            unit_amount: amountInCents
+          },
+          quantity: 1
+        }
+      ],
+
+      success_url: `${process.env.BASE_URL}/payment-success`,
+      cancel_url: `${process.env.BASE_URL}/payment-cancel`,
+
+      metadata: {
+        userId: req.user._id.toString(),
+        type: "group_delivery",
+        lotIds: JSON.stringify(lotIds)
+      }
+    });
+
+    res.json({ url: session.url });
+
+  } catch (err) {
+    console.error("❌ GROUP STRIPE ERROR:", err);
+    res.status(500).send("Stripe error");
+  }
+});
+
+
+router.get('/receipts', isLoggedIn, isAdmin, async (req, res) => {
+  try {
+
+    const { month } = req.query;
+
+    let filter = {};
+
+    if (month) {
+      const start = new Date(month + '-01');
+      const end = new Date(start);
+      end.setMonth(end.getMonth() + 1);
+
+      filter.issuedAt = {
+        $gte: start,
+        $lt: end
+      };
+    }
+
+    const receipts = await Receipt.find(filter)
+      .sort({ issuedAt: -1 })
+      .lean();
+
+    res.render('admin/receipts', { receipts, month });
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('Server error');
+  }
+});
+
+
+
+router.get('/receipts/export', isLoggedIn, isAdmin, async (req, res) => {
+  try {
+    const { month } = req.query;
+
+    if (!month) {
+      return res.status(400).send('Month is required');
+    }
+
+    const PDFDocument = require('pdfkit');
+    const path = require('path');
+
+    // ===== ДАТИ =====
+    const start = new Date(month + '-01');
+    const end = new Date(start);
+    end.setMonth(end.getMonth() + 1);
+
+    // ===== ДАНІ =====
+    const receipts = await Receipt.find({
+      issuedAt: {
+        $gte: start,
+        $lt: end
+      }
+    }).sort({ issuedAt: 1 }).lean();
+
+    if (!receipts.length) {
+      return res.status(404).send('No receipts for this month');
+    }
+
+    // ===== PDF =====
+    const doc = new PDFDocument({ margin: 40 });
+
+    const fontPath = path.join(__dirname, '../assets/fonts/NotoSans-Regular.ttf');
+    doc.registerFont('NotoSans', fontPath);
+    doc.font('NotoSans');
+
+    // STREAM в браузер
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename=report-${month}.pdf`);
+    doc.pipe(res);
+
+    const formatDate = (d) => new Date(d).toLocaleDateString('pl-PL');
+
+    // ===== HEADER =====
+    doc.fontSize(16).text('Zestawienie sprzedaży', { align: 'center' });
+    doc.moveDown(0.5);
+
+    doc.fontSize(11).text(
+      `Okres: ${formatDate(start)} - ${formatDate(end)}`,
+      { align: 'center' }
+    );
+
+    doc.moveDown(2);
+
+    // ===== SELLER =====
+    doc.fontSize(10);
+    doc.text('Sprzedawca: Vasyl Buriachynskyi');
+    doc.text('NIP: 5214149239');
+
+    let totalSum = 0;
+
+    // ===== LISTA =====
+    receipts.forEach((r) => {
+
+      doc.moveDown(2);
+      doc.moveTo(50, doc.y).lineTo(550, doc.y).stroke();
+      doc.moveDown(1);
+
+      // HEADER
+      doc.fontSize(11).text(`Paragon: ${r.receiptNumber}`);
+      doc.text(`Data: ${formatDate(r.issuedAt)}`);
+
+      doc.moveDown(0.5);
+
+      // BUYER
+      doc.fontSize(10);
+      doc.text(`Nabywca: ${r.buyerName || '-'}`);
+
+      doc.moveDown(0.5);
+
+      // ===== ДАНІ =====
+      const net = r.price || 0;
+      const vat = r.vat || 0;
+      const gross = net + vat;
+
+      const service = r.serviceFee || 0;
+      const delivery = r.delivery || 0;
+      const debt = r.debt || 0;
+
+      const total = r.total || (net + vat + service + delivery + debt);
+
+      totalSum += total;
+
+      // ===== ОДИН РЯДОК =====
+      doc.fontSize(10).text(
+        `Towar: ${r.lotTitle || '-'} | Netto: ${net.toFixed(2)} zł | VAT 23%: ${vat.toFixed(2)} zł | Brutto: ${gross.toFixed(2)} zł`
+      );
+
+      doc.moveDown(0.3);
+
+      doc.text(
+        `Serwis: ${service.toFixed(2)} zł | Dostawa: ${delivery.toFixed(2)} zł` +
+        (debt > 0 ? ` | Dług: ${debt.toFixed(2)} zł` : '')
+      );
+
+      doc.moveDown(0.3);
+
+      doc.fontSize(11).text(
+        `RAZEM: ${total.toFixed(2)} zł`,
+        { align: 'right' }
+      );
+
+    });
+
+    // ===== SUMA =====
+    doc.moveDown(2);
+
+    doc.fontSize(12).text(
+      `Łączna kwota: ${totalSum.toFixed(2)} zł`,
+      { align: 'right' }
+    );
+
+    doc.end();
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('Server error');
+  }
+});
+
+
+
 module.exports = router;
+

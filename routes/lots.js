@@ -5,7 +5,7 @@ const router = express.Router();
 const Lot = require('../models/lot');
 const User = require('../models/user');
 const SiteSettings = require('../models/SiteSettings');
-
+const { sendOutbidNotification } = require('../utils/mail/events');
 // ⬆️ додай зверху, біля інших функцій:
 
 function enrichLotsWithLeadInfo(lots, userId) {
@@ -41,6 +41,48 @@ function isLotVisibleToUser(lot, user) {
 
   return false;
 }
+
+router.get('/load-more', async (req, res) => {
+  const offset = parseInt(req.query.offset) || 0;
+  const limit = 28;
+  const now = new Date();
+
+  try {
+const category = req.query.category;
+
+let filter = {
+  endTime: { $gt: now },
+  isPublished: true,
+  group: { $ne: 'green' },
+  startTime: { $lte: now }
+};
+
+if (category && category !== 'Wszystkie') {
+  filter.category = category;
+}
+
+const allLots = await Lot.find(filter)
+  .sort({ endTime: 1 })
+  .lean();
+
+    const visibleLots = allLots.filter(lot =>
+      isLotVisibleToUser(lot, req.session.user)
+    );
+
+    const nextLots = visibleLots.slice(offset, offset + limit);
+
+    const enrichedLots = enrichLotsWithLeadInfo(nextLots, req.user?._id);
+
+    res.render('partials/lots-more', {
+      lots: enrichedLots,
+      user: req.user
+    });
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('Error');
+  }
+});
 
 
 // ✅ Легкий “бріф” для оновлення карток у списку
@@ -78,9 +120,12 @@ router.get('/filter', async (req, res) => {
   const limit = 50;
   const skip = (page - 1) * limit;
 
-  const filter = {
-    endTime: { $gt: new Date() } // показувати лише активні
-  };
+const filter = {
+  endTime: { $gt: new Date() },
+  isPublished: true,
+  group: { $ne: 'green' },
+  startTime: { $lte: new Date() }
+};
 
   let sortOption = { endTime: 1 };
 
@@ -138,6 +183,27 @@ router.get('/highest-bid/:id', async (req, res) => {
   res.json({ user: lastBid.user.name });
 });
 
+// 🔴 LIVE DATA FOR LOT (price + winner)
+router.get('/live/:id', async (req, res) => {
+  try {
+    const lot = await Lot.findById(req.params.id);
+    if (!lot) return res.status(404).json({ error: 'Lot not found' });
+
+    const lastBid = lot.bids?.[lot.bids.length - 1];
+
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      currentPrice: lot.currentPrice,
+      bidsCount: lot.bids.length,
+      winnerName: lastBid?.user?.name || null,
+      endTime: lot.endTime ? lot.endTime.toISOString() : null
+    });
+  } catch (e) {
+    console.error('LIVE LOT ERROR', e);
+    res.status(500).json({ error: 'server' });
+  }
+});
+
 
 router.get('/:id', async (req, res) => {
   try {
@@ -169,12 +235,6 @@ router.get('/:id', async (req, res) => {
     }
 
     const viewsCount = lot.views?.length || 0;
-
-    // === Встановлення переможця
-    if (!lot.winner && new Date() > lot.endTime && lot.bids.length > 0) {
-      lot.winner = lot.bids[lot.bids.length - 1].user._id;
-      await lot.save();
-    }
 
 
     const fullUrl = req.protocol + '://' + req.get('host') + req.originalUrl;
@@ -229,133 +289,127 @@ router.get('/:id', async (req, res) => {
 });
 
 
-// Показати всі активні лоти
-router.get('/', async (req, res) => {
-  const category = req.query.category;
-  const page = parseInt(req.query.page) || 1;
-  const limit = 50;
-  const skip = (page - 1) * limit;
-  const now = new Date();
 
-  let filter = { endTime: { $gt: now } }; // тільки активні лоти
 
-  if (category) {
-    filter.category = category;
-  }
-
-  try {
-    const allLots = await Lot.find(filter).sort({ endTime: 1 }).lean();
-    const visibleLots = allLots.filter(lot => isLotVisibleToUser(lot, req.session.user));
-
-    const totalPages = Math.ceil(visibleLots.length / limit);
-    const paginatedLots = visibleLots.slice(skip, skip + limit);
-
-    const enrichedLots = enrichLotsWithLeadInfo(paginatedLots, req.user?._id);
-
-    res.render('lots-list', {
-      lots: enrichedLots,
-      category,
-      user: req.user,
-      currentPage: page,
-      totalPages
-    });
-  } catch (err) {
-    console.error('Błąd przy ładowaniu licytacji:', err);
-    res.status(500).send('Błąd serwera');
-  }
-});
 
 router.post('/bid/:id', async (req, res) => {
   try {
+    // =========================
+    // 1. LOAD LOT
+    // =========================
     const lot = await Lot.findById(req.params.id);
     if (!lot) return res.redirect(`/lots/${req.params.id}`);
 
+    // =========================
+    // 2. AUCTION STATUS
+    // =========================
     if (lot.endTime && new Date() > lot.endTime) {
-      if (req.headers.accept && req.headers.accept.includes('application/json')) {
-        return res.status(400).json({ error: "Licytacja zakończona." });
+      const msg = 'Licytacja zakończona.';
+      if (req.headers.accept?.includes('application/json')) {
+        return res.status(400).json({ error: msg });
       }
-      req.session.error = "Licytacja zakończona. Nie można już składać ofert.";
+      req.session.error = msg;
       return res.redirect(`/lots/${lot._id}`);
     }
 
+    // =========================
+    // 3. BID AMOUNT
+    // =========================
     const bidAmount = Number(req.body.bidAmount);
-    const minBid = lot.currentPrice + lot.minBidStep;
+    const minBid = Number(lot.currentPrice) + Number(lot.minBidStep);
 
-    if (isNaN(bidAmount) || bidAmount < minBid) {
-      if (req.headers.accept && req.headers.accept.includes('application/json')) {
-        return res.status(400).json({ error: `Minimalna stawka to ${minBid} zł` });
+    if (!Number.isFinite(bidAmount) || bidAmount < minBid) {
+      const msg = `Minimalna stawka to ${minBid} zł`;
+      if (req.headers.accept?.includes('application/json')) {
+        return res.status(400).json({ error: msg });
       }
-      req.session.error = `Minimalna stawka to ${minBid} zł`;
+      req.session.error = msg;
       return res.redirect(`/lots/${lot._id}`);
     }
 
+    // =========================
+    // 4. USER
+    // =========================
     const user = await User.findById(req.session.userId);
     if (!user) {
-      if (req.headers.accept && req.headers.accept.includes('application/json')) {
-        return res.status(401).json({ error: 'Musisz być zalogowany, aby licytować.' });
+      const msg = 'Musisz być zalogowany, aby licytować.';
+      if (req.headers.accept?.includes('application/json')) {
+        return res.status(401).json({ error: msg });
       }
-      req.session.error = 'Musisz być zalogowany, aby licytować.';
+      req.session.error = msg;
       return res.redirect(`/lots/${lot._id}`);
     }
 
-// ⬇️ ДОДАЙ ЦЕ ОДРАЗУ ПІСЛЯ ПЕРЕВІРКИ, ЩО user ІСНУЄ
-if (user.isBanned) {
-  const msg = 'Twoje konto jest zablokowane (ban). Oferty niedostępne.';
-  if (req.headers.accept?.includes('application/json')) return res.status(403).json({ error: msg });
-  req.session.error = msg;
-  return res.redirect(`/lots/${lot._id}`);
-}
-
-if (user.biddingBlocked) {
-  const msg = 'Twoje konto ma zablokowaną możliwość licytacji. Możesz tylko przeglądać.';
-  if (req.headers.accept?.includes('application/json')) return res.status(403).json({ error: msg });
-  req.session.error = msg;
-  return res.redirect(`/lots/${lot._id}`);
-}
-
-// 🔧 GLOBAL RULES
-const settings = await SiteSettings.get();
-
-// 1) Вимагати додану платіжну методику
-if (settings.requirePaymentMethodForBids && !user.paymentMethodConfirmed) {
-  const msg = 'Aby licytować, dodaj metodę płatności w ustawieniach konta (Płatności).';
-  if (req.headers.accept?.includes('application/json')) {
-    return res.status(403).json({ error: msg, code: 'NO_PAYMENT_METHOD' });
-  }
-  req.session.error = msg;
-  return res.redirect(`/lots/${lot._id}`);
-}
-
-// 2) Перевірка мінімального балансу
-if (settings.requireSufficientBalanceForBids) {
-  const bal = Number(user.balance || 0);
-  if (bal < Number(settings.minBalanceForBids || 20)) {
-    const msg = `Nie możesz licytować. Twoje saldo to ${bal.toFixed(2)} zł (wymagane min. ${settings.minBalanceForBids} zł). Doładuj saldo do 50 zł lub 100 zł w sekcji „Płatności”.`;
-    if (req.headers.accept?.includes('application/json')) {
-      return res.status(403).json({ error: msg, code: 'LOW_BALANCE' });
+    if (user.isBanned || user.biddingBlocked) {
+      const msg = user.isBanned
+        ? 'Twoje konto jest zablokowane (ban).'
+        : 'Twoje konto ma zablokowaną możliwość licytacji.';
+      if (req.headers.accept?.includes('application/json')) {
+        return res.status(403).json({ error: msg });
+      }
+      req.session.error = msg;
+      return res.redirect(`/lots/${lot._id}`);
     }
-    req.session.error = msg;
-    return res.redirect(`/lots/${lot._id}`);
-  }
-}
+
+    // =========================
+    // 5. GLOBAL SETTINGS
+    // =========================
+    const settings = await SiteSettings.get();
+
+    if (settings.requirePaymentMethodForBids && !user.paymentMethodConfirmed) {
+      const msg = 'Aby licytować, dodaj metodę płatności w ustawieniach konta.';
+      if (req.headers.accept?.includes('application/json')) {
+        return res.status(403).json({ error: msg, code: 'NO_PAYMENT_METHOD' });
+      }
+      req.session.error = msg;
+      return res.redirect(`/lots/${lot._id}`);
+    }
+
+    if (settings.requireSufficientBalanceForBids) {
+      const balance = Number(user.balance || 0);
+      const minBalance = Number(settings.minBalanceForBids || 20);
+      if (balance < minBalance) {
+        const msg = `Nie możesz licytować. Saldo ${balance.toFixed(
+          2
+        )} zł (min. ${minBalance} zł).`;
+        if (req.headers.accept?.includes('application/json')) {
+          return res.status(403).json({ error: msg, code: 'LOW_BALANCE' });
+        }
+        req.session.error = msg;
+        return res.redirect(`/lots/${lot._id}`);
+      }
+    }
+
+    // =========================
+    // 6. SAVE PREVIOUS LEADER (CRITICAL)
+    // =========================
+    const previousLeaderUserId =
+      lot.bids?.length > 0
+        ? lot.bids[lot.bids.length - 1].user?._id?.toString()
+        : null;
+
+    // =========================
+    // 7. EXTEND LOGIC
+    // =========================
     let extendedBy2min = false;
     const maybeExtend = () => {
+      if (!lot.endTime) return;
       const now = new Date();
-      const timeLeft = lot.endTime ? (lot.endTime - now) : 0;
-      if (timeLeft <= 2 * 60 * 1000) {
+      if (lot.endTime - now <= 2 * 60 * 1000) {
         lot.endTime = new Date(now.getTime() + 2 * 60 * 1000);
         extendedBy2min = true;
       }
     };
 
-    // === автоставка іншого користувача виграє
+    // =========================
+    // 8. AUTO BID DEFENSE
+    // =========================
     if (
-      lot.maxAutoBid &&
-      lot.maxAutoBid.user &&
-      lot.maxAutoBid.user.userId &&
+      lot.maxAutoBid?.user?.userId &&
       lot.maxAutoBid.user.userId.toString() !== user._id.toString() &&
       bidAmount <= lot.maxAutoBid.amount
     ) {
+      // user bid
       lot.bids.push({
         amount: bidAmount,
         user: { _id: user._id, name: user.name },
@@ -363,99 +417,127 @@ if (settings.requireSufficientBalanceForBids) {
       });
 
       const autoUser = await User.findById(lot.maxAutoBid.user.userId);
-      const newAutoBid = bidAmount + lot.minBidStep;
+      const autoBidAmount = bidAmount + lot.minBidStep;
+
       lot.bids.push({
-        amount: newAutoBid,
+        amount: autoBidAmount,
         user: { _id: autoUser._id, name: autoUser.name },
         date: new Date()
       });
-      lot.currentPrice = newAutoBid;
 
-      if (!user.agreedLots.includes(lot._id)) {
-        user.agreedLots.push(lot._id);
-        await user.save();
-      }
-
+      lot.currentPrice = autoBidAmount;
       maybeExtend();
       await lot.save();
 
-      if (req.headers.accept && req.headers.accept.includes('application/json')) {
-        return res.status(200).json({
+      const msg =
+        'Dziękujemy za ofertę, ale inny gracz ma ustawioną automatyczną stawkę.';
+      if (req.headers.accept?.includes('application/json')) {
+        return res.json({
           autoBidOverridden: true,
           newPrice: lot.currentPrice,
           extendedBy2min,
-          newEndTime: lot.endTime ? lot.endTime.toISOString() : null,
-          message: 'Dziękujemy za ofertę, ale inny gracz ustawił automatyczną stawkę. Spróbuj ponownie.'
+          newEndTime: lot.endTime?.toISOString() || null,
+          message: msg
         });
-      } else {
-        req.session.error = 'Dziękujemy za ofertę, ale inny gracz ustawił automatyczną stawkę. Spróbuj ponownie.';
-        return res.redirect(`/lots/${lot._id}`);
       }
+
+      req.session.error = msg;
+      return res.redirect(`/lots/${lot._id}`);
     }
 
-    // === звичайна ручна ставка
+    // =========================
+    // 9. MANUAL BID
+    // =========================
+
     lot.bids.push({
       amount: bidAmount,
       user: { _id: user._id, name: user.name },
       date: new Date()
     });
+
     lot.currentPrice = bidAmount;
-
-    if (!user.agreedLots.includes(lot._id)) {
-      user.agreedLots.push(lot._id);
-      await user.save();
-    }
-
     maybeExtend();
 
-    // === однокрокове автопідвищення
-    while (
-      lot.maxAutoBid &&
-      lot.maxAutoBid.user &&
-      lot.maxAutoBid.user.userId &&
+    // =========================
+    // 10. ONE STEP AUTO RAISE
+    // =========================
+    if (
+      lot.maxAutoBid?.user?.userId &&
       lot.maxAutoBid.user.userId.toString() !== user._id.toString()
     ) {
-      const autoUser = await User.findById(lot.maxAutoBid.user.userId);
-      if (!autoUser) break;
-
       const nextBid = lot.currentPrice + lot.minBidStep;
-      if (nextBid > lot.maxAutoBid.amount) break;
-
-      lot.bids.push({
-        amount: nextBid,
-        user: { _id: autoUser._id, name: autoUser.name },
-        date: new Date()
-      });
-
-      lot.currentPrice = nextBid;
-      break;
+      if (nextBid <= lot.maxAutoBid.amount) {
+        const autoUser = await User.findById(lot.maxAutoBid.user.userId);
+        lot.bids.push({
+          amount: nextBid,
+          user: { _id: autoUser._id, name: autoUser.name },
+          date: new Date()
+        });
+        lot.currentPrice = nextBid;
+      }
     }
 
+    // =========================
+    // 11. SAVE LOT
+    // =========================
     await lot.save();
 
-    if (req.headers.accept && req.headers.accept.includes('application/json')) {
-      return res.status(200).json({
+// 🔔 OUTBID EMAIL (SAFE, AFTER SAVE)
+if (
+  previousLeaderUserId &&
+  previousLeaderUserId !== user._id.toString()
+) {
+  try {
+    const prevUser = await User.findById(previousLeaderUserId);
+
+    if (prevUser) {
+      sendOutbidNotification({
+        user: prevUser,
+        lot
+      }).catch(err =>
+        console.error('❌ OUTBID EMAIL ERROR:', err)
+      );
+    }
+  } catch (e) {
+    console.error('❌ OUTBID USER LOAD ERROR:', e);
+  }
+}
+
+    // =========================
+    // 12. OUTBID HOOK (SAFE)
+    // =========================
+    if (
+      previousLeaderUserId &&
+      previousLeaderUserId !== user._id.toString()
+    ) {
+      // TU później podłączysz email / notification
+      console.log('🔔 OUTBID:', previousLeaderUserId);
+    }
+
+    // =========================
+    // 13. RESPONSE
+    // =========================
+    if (req.headers.accept?.includes('application/json')) {
+      return res.json({
         success: true,
         newPrice: lot.currentPrice,
-        autoBidOverridden: false,
         extendedBy2min,
-        newEndTime: lot.endTime ? lot.endTime.toISOString() : null,
+        newEndTime: lot.endTime?.toISOString() || null,
         message: 'Twoja oferta została złożona pomyślnie!'
       });
     }
 
     req.session.success = 'Twoja oferta została zaakceptowana.';
-    res.redirect(`/lots/${lot._id}`);
-
+    return res.redirect(`/lots/${lot._id}`);
   } catch (err) {
-    console.error('Błąd przy składaniu stawki:', err);
-    if (req.headers.accept && req.headers.accept.includes('application/json')) {
-      return res.status(500).json({ error: 'Wystąpił błąd przy składaniu oferty.' });
+    console.error('❌ BID ERROR:', err);
+    if (req.headers.accept?.includes('application/json')) {
+      return res.status(500).json({ error: 'Błąd przy składaniu oferty.' });
     }
-    req.session.error = 'Wystąpił бłąd при zakładzie.';
-    res.redirect(`/lots/${req.params.id}`);
+    req.session.error = 'Błąd przy składaniu oferty.';
+    return res.redirect(`/lots/${req.params.id}`);
   }
-});
+}); 
 
 
 // Проксі-ставка (максимальна автоставка)
@@ -527,26 +609,32 @@ if (settings.requireSufficientBalanceForBids) {
 });
 
 
+
 // Показати всі активні лоти
 router.get('/', async (req, res) => {
   const category = req.query.category;
   const page = parseInt(req.query.page) || 1;
-  const limit = 50;
-  const skip = (page - 1) * limit;
   const now = new Date();
 
-  let filter = { endTime: { $gt: now } }; // тільки активні лоти
+let filter = {
+  endTime: { $gt: now },
+  isPublished: true,            // ✅ тільки опубліковані
+  group: { $ne: 'green' },      // ✅ ховаємо green
+  startTime: { $lte: now }      // ✅ час публікації настав
+};
 
   if (category) {
     filter.category = category;
   }
 
   try {
-    const allLots = await Lot.find(filter).sort({ endTime: 1 }).lean();
-    const visibleLots = allLots.filter(lot => isLotVisibleToUser(lot, req.session.user));
+const allLots = await Lot.find(filter).sort({ endTime: 1 }).lean();
 
-    const totalPages = Math.ceil(visibleLots.length / limit);
-    const paginatedLots = visibleLots.slice(skip, skip + limit);
+    
+const visibleLots = allLots.filter(lot => isLotVisibleToUser(lot, req.session.user));
+
+const paginatedLots = visibleLots.slice(0, 28);
+const totalPages = 1;
 
     const enrichedLots = enrichLotsWithLeadInfo(paginatedLots, req.user?._id);
 

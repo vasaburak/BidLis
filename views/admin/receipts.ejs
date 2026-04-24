@@ -1,0 +1,173 @@
+<%- include('../partials/header') %>
+
+
+<div class="container">
+
+  <h1>Paragony</h1>
+
+  <form method="GET" action="/admin/receipts" class="filter-form">
+    <input type="month" name="month" value="<%= month || '' %>">
+    <button type="submit" class="btn">Filtruj</button>
+  </form>
+
+  <form method="GET" action="/admin/receipts/export">
+    <input type="hidden" name="month" value="<%= month || '' %>">
+    <button type="submit" class="btn primary">
+      📄 Сформувати загальний документ
+    </button>
+  </form>
+
+<table class="table">
+  <thead>
+    <tr>
+      <th>Numer</th>
+      <th>Data</th>
+      <th>Klient</th>
+      <th>Suma</th>
+      <th>PDF</th>
+    </tr>
+  </thead>
+
+  <tbody>
+    <% receipts.forEach(r => { %>
+      <tr>
+        <td><%= r.receiptNumber %></td>
+        <td><%= new Date(r.issuedAt).toLocaleDateString('pl-PL') %></td>
+        <td><%= r.buyerName %></td>
+        <td><%= (r.totalGross || r.total || 0).toFixed(2) %> zł</td>
+        <td>
+          <a href="<%= r.pdfPath %>" target="_blank" class="link">
+            Otwórz PDF
+          </a>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>
+
+</div>
+
+<style>
+
+body {
+  background: #f3f4f6;
+  color: #111;
+}
+
+.container {
+  max-width: 1400px;
+  margin: 30px auto;
+  padding: 20px;
+}
+
+/* Заголовок */
+h1 {
+  font-size: 28px;
+  margin-bottom: 20px;
+  color: #1a1a1a;
+}
+
+/* Форма */
+.filter-form {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+/* Кнопки */
+.btn {
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  background: #e5e7eb;
+  font-weight: 500;
+}
+
+.btn:hover {
+  background: #d1d5db;
+}
+
+.btn.primary {
+  background: #111827;
+  color: #fff;
+}
+
+.btn.primary:hover {
+  background: #000;
+}
+
+/* Таблиця */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 20px;
+  background: #fff;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* HEADER */
+.table th {
+  background: #f1f5f9;
+  color: #111827;
+  padding: 14px;
+  text-align: left;
+  font-weight: 600;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+/* BODY */
+.table td {
+  padding: 14px;
+  border-bottom: 1px solid #f1f1f1;
+  color: #1f2937;
+}
+
+/* ROW HOVER */
+.table tr:hover {
+  background: #f9fafb;
+}
+
+/* PDF link */
+.link {
+  display: inline-block;
+  padding: 6px 12px;
+  background: #eef2ff;
+  color: #2563eb;
+  border-radius: 6px;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.link:hover {
+  background: #dbeafe;
+}
+
+/* ФІКС ШИРИНИ КОЛОНОК */
+.table th:nth-child(1),
+.table td:nth-child(1) {
+  width: 30%;
+}
+
+.table th:nth-child(2),
+.table td:nth-child(2) {
+  width: 15%;
+}
+
+.table th:nth-child(3),
+.table td:nth-child(3) {
+  width: 20%;
+}
+
+.table th:nth-child(4),
+.table td:nth-child(4) {
+  width: 15%;
+}
+
+.table th:nth-child(5),
+.table td:nth-child(5) {
+  width: 20%;
+}
+</style>
+<%- include('../partials/footer') %>

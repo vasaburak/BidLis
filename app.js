@@ -1,3 +1,8 @@
+require('dotenv').config({ path: '.env.local' });
+const { initMailer } = require('./utils/mail/mailer');
+initMailer();
+
+
 const express = require('express');
 const mongoose = require('mongoose');
 const session = require('express-session');
@@ -23,8 +28,10 @@ const User = require('./models/user');
 const agreementsRouter = require('./routes/agreements');
 require('./models/pickup.addons');
 
+
 const paymentsRoutes = require('./routes/payments');
 const invoiceRoutes = require('./routes/invoices');
+const payuRoutes = require('./routes/payu');
 const reviewsRouter = require('./routes/reviews');
 const managementRoutes = require('./routes/management');
 
@@ -38,6 +45,8 @@ const staffPickupRoutes = require('./routes/staff-pickup');
 const queueRoutes = require('./routes/queue');
 const analyticsRoutes = require('./routes/analytics');
 
+
+
 // [ADD] Акуратний приватний режим без додаткових пакетів (вмикається PRIVATE_MODE=1)
 function timingSafeEq(a, b) {
   const A = Buffer.from(String(a || ''));
@@ -50,9 +59,13 @@ function prelaunchGuard(req, res, next) {
 
   // дозволені шляхи без авторизації (логін/реєстрація, статичні речі для SEO/health)
 // Дозволяємо логін/реєстрацію, healthcheck, robots і статику для логіну
+
 const allowPaths = [
   '/healthz',
   '/robots.txt',
+  '/stripe/webhook',
+  '/stripe/create-payment',
+  '/stripe/create-group-payment',
   '/login',
   '/logout',
   '/register',
@@ -63,6 +76,7 @@ const allowPaths = [
   '/images',
   '/fonts'
 ];
+
   if (allowPaths.some(p => req.path.startsWith(p))) return next();
 
   // дозволені IP (через ALLOW_IPS=1.2.3.4,5.6.7.8)
@@ -123,6 +137,12 @@ app.use(session({
   }
 }));
 
+const stripeWebhookRouter = require('./routes/stripe-webhook');
+
+// ✅ 1. Stripe webhook — ПЕРШИМ
+app.use('/stripe/webhook', stripeWebhookRouter);
+
+
 // [ADD] якщо будемо стояти за Nginx/OVH LB — коректні secure-cookie
 app.set('trust proxy', 1);
 
@@ -149,6 +169,7 @@ app.get('/healthz', (req, res) => {
 
 // [ADD] Увімкнути приватний “замок” до всіх маршрутів
 app.use(prelaunchGuard);
+
 app.use(express.json()); // [ADD] якщо будуть JSON API
 
 // === Парсери ===
@@ -219,10 +240,15 @@ app.use(express.static('public'));
 // === Роути рівня аутентифікації ===
 app.use('/', authRoutes);
 app.use(attachUser); // якщо потрібен додатковий attach
-
+app.use(require('./routes/test-mail'));
 // === Тематичні роути ===
 app.use('/agreements', agreementsRouter);
 app.use('/payments', paymentsRoutes);
+app.use('/payu', payuRoutes);
+
+app.use(require('./routes/payu-notify'));
+app.use('/stripe', require('./routes/stripe-pay'));
+
 app.use('/invoices', invoiceRoutes);
 app.use('/', require('./routes/user')); // як було
 app.use('/favorites', favoriteLotsRoutes);
@@ -257,15 +283,36 @@ app.use(managementRoutes); // без префікса
 // Юридичні сторінки
 app.use('/', require('./routes/legal')); // /faq тощо
 
+// Завантаження
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
+  immutable: true,
+  maxAge: '30d'
+}));
 
-app.use(
-  '/uploads',
-  express.static(path.join(__dirname, '..', 'shared', 'uploads'))
-);
 // Головна
 app.get('/', async (req, res) => {
-  const lots = await Lot.find({ endTime: { $gt: new Date() } }).limit(6).sort({ createdAt: -1 });
-  res.render('index', { lots } );
+
+const now = new Date();
+
+// окремо тягнемо super лоти
+const superLots = await Lot.find({
+  endTime: { $gt: now },
+  group: 'super'
+})
+.sort({ createdAt: -1 })
+.limit(10);
+
+// якщо треба інші лоти — можна окремо
+const lots = await Lot.find({
+  endTime: { $gt: now }
+})
+.sort({ createdAt: -1 })
+.limit(20);
+
+res.render('index', {
+  lots,
+  superLots
+});
 });
 
 // Unauthorized helper

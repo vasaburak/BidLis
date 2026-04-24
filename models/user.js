@@ -55,7 +55,7 @@ const userSchema = new mongoose.Schema({
   paymentMethodConfirmed: { type: Boolean, default: false },
   paymentMethodType: {
     type: String,
-    enum: ['card', 'blik', 'paypal', ''],
+    enum: ['card', 'blik', 'przelew', ''],
     default: ''
   },
   paymentDetails: { type: Object, default: {} }

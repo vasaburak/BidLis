@@ -72,17 +72,25 @@ body {
 <div class="order-box">
   <h2><span class="emoji">💳</span>Wybierz metodę płatności</h2>
 
-  <form action="/process-payment/<%= lot._id %>" method="POST">
-    <label for="paymentMethod">Metoda płatności:</label>
-    <select name="paymentMethodType" id="paymentMethod" required>
-      <option value="">-- Wybierz --</option>
-      <option value="blik">BLIK</option>
-      <option value="card">Karta płatnicza</option>
-      <option value="paypal">PayPal</option>
-    </select>
 
-    <button type="submit" class="pay-btn">Przejdź do płatności <span class="emoji">➡️</span></button>
-  </form>
+<form action="/payu/create-order/<%= lot._id %>" method="POST">
+
+  <input type="hidden" name="lotId" value="<%= lot._id %>">
+  <input type="hidden" name="totalAmount" value="<%= total %>">
+
+  <label for="paymentMethod">Metoda płatności:</label>
+  <select name="paymentMethodType" id="paymentMethod" required>
+    <option value="">-- Wybierz --</option>
+    <option value="blik">BLIK</option>
+    <option value="card">Karta płatnicza</option>
+    <option value="przelew">Szybki przelew</option>
+  </select>
+
+  <button type="submit" class="pay-btn">
+    Zapłać przez PayU 💳
+  </button>
+</form>
+
 </div>
 
 

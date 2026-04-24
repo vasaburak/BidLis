@@ -1,7 +1,8 @@
 <%- include('../partials/header') %>
 
+  <!--
 <div class="payment-container">
-  <!-- ЛІВА КАРТКА: SALDO -->
+   ЛІВА КАРТКА: SALDO
   <div class="wallet-wrapper">
     <div class="wallet-box" style="margin-bottom:18px; border:1px solid #ddd; border-radius:8px; padding:16px;">
       <h3 style="margin:0 0 10px; color:#003366;">Saldo konta</h3>
@@ -15,7 +16,6 @@
         </span>
       </p>
 
-      <!-- MINI OKNO: informacja przed doładowaniem salda -->
 <div id="topupInfoModal" class="topup-overlay" hidden>
   <div class="topup-card" role="dialog" aria-modal="true" aria-labelledby="topupTitle">
     <div class="topup-header">
@@ -41,7 +41,7 @@
 </div>
       <form method="POST" action="/payments/topup" style="display:flex; gap:10px; flex-wrap:wrap;">
         <input type="hidden" name="target" value="<%= (settings.topUpTargets||[50,100])[0] %>">
-        <input type="hidden" name="returnTo" value="<%= query.returnTo || '' %>"><!--  ⬅️ ДОДАНО -->
+        <input type="hidden" name="returnTo" value="<%= query.returnTo || '' %>">
         <button class="btn-save" type="submit">
           Doładuj do <%= (settings.topUpTargets||[50,100])[0] %> zł
           <small style="display:block; font-weight:400;">
@@ -53,7 +53,7 @@
      
       <form method="POST" action="/payments/topup" style="margin-top:8px;">
         <input type="hidden" name="target" value="<%= (settings.topUpTargets||[50,100])[1] %>">
-        <input type="hidden" name="returnTo" value="<%= query.returnTo || '' %>"><!--  ⬅️ ДОДАНО -->
+        <input type="hidden" name="returnTo" value="<%= query.returnTo || '' %>">
         <button class="btn-save" type="submit">
           Doładuj do <%= (settings.topUpTargets||[50,100])[1] %> zł
           <small style="display:block; font-weight:400;">
@@ -98,7 +98,7 @@
       <p style="font-size:12px; color:#555; margin-top:8px;">
         Uwaga: środki mogą być automatycznie użyte do spłaty zadłużeń.
       </p>
-      <!-- === ІСТОРІЯ БАЛАНСУ: кнопка та контейнер === -->
+
 <button id="toggleBalanceHistory" class="btn-show-details" style="margin-top:8px;">
   📜 Pokaż historię salda
 </button>
@@ -156,8 +156,8 @@
 
     </div>
   </div>
-
-
+-->
+<div class="payment-container">
   <!-- ПРАВА КАРТКА: ДОДАТИ МЕТОД ОПЛАТИ -->
   <div class="payment-wrapper">
     
@@ -182,8 +182,8 @@
         <label for="blik">📲 BLIK</label>
       </div>
       <div class="payment-option">
-        <input type="radio" id="paypal" name="paymentMethod" value="paypal" required />
-        <label for="paypal">🅿️ PayPal</label>
+        <input type="radio" id="przelew" name="paymentMethod" value="przelew" required />
+        <label for="przelew">🏦 Szybki przelew</label>
       </div>
       <button type="submit" class="btn-save">Zapisz metodę płatności</button>
     </form>
@@ -273,15 +273,15 @@
 
         <fieldset style="border:0; padding:0; margin:0 0 10px;">
           <legend style="font-weight:700; color:#003366; margin-bottom:6px;">Wybierz sposób płatności:</legend>
-
+<!--
           <label class="payment-option" style="display:flex;align-items:center;">
             <input type="radio" name="method" value="balance" id="payByBalance">
             <span>💼 Z salda konta (saldo: <%= Number(balance || 0).toFixed(2) %> zł)</span>
           </label>
-
+-->
           <label class="payment-option" style="display:flex;align-items:center;">
             <input type="radio" name="method" value="p24">
-            <span>🏦 Przelewy24</span>
+            <span>🏦 Szybki przelew</span>
           </label>
 
           <label class="payment-option" style="display:flex;align-items:center;">
@@ -289,11 +289,13 @@
             <span>📲 BLIK / 💳 Karta</span>
           </label>
         </fieldset>
-
+<!-- 
         <p class="topup-note">
           Jeśli wybierzesz <strong>saldo</strong>, kwota zostanie odjęta z Twojego konta.  
           Przy płatności <strong>zewnętrznej</strong> saldo nie zmienia się.
         </p>
+        -->
+
       </div>
 
       <div class="topup-actions">

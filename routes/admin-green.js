@@ -170,13 +170,45 @@ router.get('/green/publish/:id', ensureRole('admin','manager'), async (req, res)
         delivery: !!delivery
       };
   
-      // --- зображення: додаємо до існуючих, без дублікатів
-      const newImages = (req.files || []).map(f => `/uploads/${f.filename}`);
-      if (!Array.isArray(lot.images)) lot.images = [];
-      if (newImages.length) {
-        const set = new Set([...lot.images, ...newImages]);
-        lot.images = Array.from(set);
+// --- зображення: повністю контролюємо список
+
+// 1. Фото, які треба залишити (ті, що НЕ видалили в UI)
+let keepImages = req.body.keepImages || [];
+const imagesOrder = req.body.imagesOrder || [];
+
+// якщо прийшло одне значення — робимо масив
+if (!Array.isArray(keepImages)) {
+  keepImages = [keepImages];
+}
+
+// 2. Нові фото
+const newImages = (req.files || []).map(f => `/uploads/${f.filename}`);
+
+// 3. Формуємо фінальний список
+if (imagesOrder.length > 0) {
+  const finalImages = [];
+
+  imagesOrder.forEach(item => {
+    if (item.startsWith('existing:')) {
+      const img = item.replace('existing:', '');
+      if (keepImages.includes(img)) {
+        finalImages.push(img);
       }
+    }
+
+    if (item.startsWith('new:')) {
+      const index = parseInt(item.replace('new:', ''), 10);
+      if (newImages[index]) {
+        finalImages.push(newImages[index]);
+      }
+    }
+  });
+
+  lot.images = finalImages;
+} else {
+  lot.images = [...keepImages, ...newImages];
+}
+
   
       // --- група
       if (willPublish) {

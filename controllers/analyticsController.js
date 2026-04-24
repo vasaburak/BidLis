@@ -135,7 +135,7 @@ async function seriesGroup(coll, match, dateFmt, sumExpr) {
     { $group: { _id: dateStr, count: { $sum: 1 }, value: sumExpr ? sumExpr : { $sum: 1 } } },
     { $sort: { _id: 1 } }
   ];
-  return coll.aggregate(grp);
+return coll.aggregate(grp).allowDiskUse(true);
 }
 
 // ── нетто-розрахунки
@@ -165,7 +165,8 @@ function calcFinanceTotals({ revenue, deliveryRevenue, invCount, cogs }, cfg) {
 
 // ─────────────────────────────────────────────────────────────
 async function computeAllStats(opts = {}) {
-  const { start, end, label, catMode, granularity, fmt } = parsePeriod(opts);
+ console.time('analytics_total');
+ const { start, end, label, catMode, granularity, fmt } = parsePeriod(opts);
   const createdAtFilter = start ? { createdAt: { $gte: start, $lt: end } } : {};
   const cfg = getFinanceCfg();
   const nowDate = now();
@@ -177,7 +178,7 @@ async function computeAllStats(opts = {}) {
     User.countDocuments(createdAtFilter)
   ]);
 
-  const neverBiddedAgg = await User.aggregate([
+ const neverBiddedAgg = await User.aggregate([
     { $project: { _id: 1 } },
     { $lookup: {
         from: 'lots',
@@ -192,6 +193,7 @@ async function computeAllStats(opts = {}) {
     { $match: { lotsWithBids: { $size: 0 } } },
     { $count: 'cnt' }
   ]);
+
   const neverBiddedCount = first(neverBiddedAgg, { cnt: 0 }).cnt;
   const neverBiddedPct   = totalUsers ? Math.round((neverBiddedCount / totalUsers) * 100) : 0;
 
@@ -221,6 +223,7 @@ async function computeAllStats(opts = {}) {
       { $group: { _id: { $ifNull: ['$bids.user._id', { $ifNull: ['$bids.userId', '$bids.user'] }] } } },
       { $match: { _id: { $ne: null } } }
     ]);
+console.timeEnd('analytics_total');
     return agg.length;
   }
   const [active1d, active7d] = await Promise.all([activeBiddersSince(1), activeBiddersSince(7)]);
@@ -328,7 +331,7 @@ async function computeAllStats(opts = {}) {
     } },
     { $sort: { won: -1 } },
     { $limit: 50 }
-  ]);
+]).allowDiskUse(true);
 
   // Агрейгати для «прострочених»
   const invoicedLotsAgg = await Invoice.aggregate([
@@ -390,7 +393,9 @@ async function computeAllStats(opts = {}) {
     { $project: { _id: 0, category: { $ifNull: ['$_id', '(без категорії)'] }, lots:1, sold:1, bids:1, gmv:1 } },
     { $sort: { gmv: -1, sold: -1 } },
     { $limit: 50 }
-  ]);
+
+]).allowDiskUse(true);
+
 
   const categoriesNET = await Lot.aggregate([
     { $addFields: { cat: { $ifNull: ['$category', '$section'] } } },
@@ -433,7 +438,7 @@ async function computeAllStats(opts = {}) {
     }},
     { $sort: { invoiceRevenue: -1 } },
     { $limit: 50 }
-  ]);
+]).allowDiskUse(true);
 
   // ── REVIEWS
   const reviewAgg = await Review.aggregate([
@@ -462,19 +467,23 @@ async function computeAllStats(opts = {}) {
       ]
     };
 
-    const sessionsAgg = await Visit.aggregate([
-      { $match: createdAtFilter },
-      { $project: { sessKey, path: 1, createdAt: 1, ip:1, userId:1 } },
-      { $sort: { sessKey: 1, createdAt: 1 } },
-      { $group: {
-          _id: '$sessKey',
-          firstPath: { $first: '$path' },
-          firstAt:   { $first: '$createdAt' },
-          ip:        { $first: '$ip' },
-          userId:    { $first: '$userId' },
-          count:     { $sum: 1 }
-      } }
-    ]);
+const sessionsAgg = await Visit.aggregate([
+  { $match: createdAtFilter },
+
+  { $limit: 5000 }, // 👈 ДОДАЙ ЦЕЙ РЯДОК
+
+  { $project: { sessKey, path: 1, createdAt: 1, ip:1, userId:1 } },
+  { $sort: { sessKey: 1, createdAt: 1 } },
+  { $group: {
+      _id: '$sessKey',
+      firstPath: { $first: '$path' },
+      firstAt:   { $first: '$createdAt' },
+      ip:        { $first: '$ip' },
+      userId:    { $first: '$userId' },
+      count:     { $sum: 1 }
+  } }
+]).allowDiskUse(true);
+
 
     const MAIN_PATHS = ['/', '/home', '/index', '/show'];
     let totalSessions = sessionsAgg.length;

@@ -32,6 +32,8 @@
     });
     </script>
 
+ 
+<!--
   <div class="filter-dropdown-wrapper">
     <button class="filter-main-btn" onclick="toggleFilterDropdown()" id="filterBtnText">
       Filtry
@@ -47,7 +49,7 @@
         <div onclick="resetFilters()" style="color: red; font-weight: bold;">Wyczyść filtry</div>
     </div>
   </div>
-
+-->
 
 
       
@@ -60,6 +62,14 @@
     <% }) %>
   </div>
 </div>
+
+
+<div class="load-more-wrapper">
+  <button id="loadMoreBtn" class="load-more-btn">
+    Pokaż więcej
+  </button>
+</div>
+
 
 
 
@@ -374,6 +384,8 @@ window.addEventListener('pageshow', function (event) {
   });
 </script>
 
+
+<!--
 <% if (totalPages > 1) { %>
   <div class="pagination-wrapper">
     <% for (let i = 1; i <= totalPages; i++) { %>
@@ -384,12 +396,52 @@ window.addEventListener('pageshow', function (event) {
     <% } %>
   </div>
 <% } %>
-
+-->
 
 
 
 <style>
 
+/* === LOAD MORE BUTTON === */
+.load-more-wrapper {
+  display: flex;
+  justify-content: center;
+  margin: 30px 0 50px;
+}
+
+.load-more-btn {
+  background: linear-gradient(135deg, #ff6600, #ff8c00);
+  color: #fff;
+  border: none;
+  padding: 14px 28px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  box-shadow: 0 6px 18px rgba(255, 102, 0, 0.25);
+}
+
+/* hover (ПК) */
+.load-more-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(255, 102, 0, 0.35);
+}
+
+/* клік */
+.load-more-btn:active {
+  transform: scale(0.97);
+}
+
+/* === MOBILE === */
+@media (max-width: 768px) {
+  .load-more-btn {
+    width: 90%;
+    font-size: 16px;
+    padding: 16px;
+    border-radius: 12px;
+  }
+}
 
 .pagination-wrapper {
 margin-top: 30px;
@@ -541,6 +593,19 @@ right: -3px;
   if (!window.__briefPoller) {
     window.__briefPoller = setInterval(refreshEndTimes, 15000);
   }
+</script>
+
+<script>
+let currentIndex = 30;
+
+document.getElementById('loadMoreBtn')?.addEventListener('click', async () => {
+  const res = await fetch(`/lots/load-more?offset=${currentIndex}`);
+  const html = await res.text();
+
+  document.querySelector('.category-lots').insertAdjacentHTML('beforeend', html);
+
+  currentIndex += 30;
+});
 </script>
 <%- include('./partials/footer') %>
 

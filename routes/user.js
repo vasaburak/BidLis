@@ -6,7 +6,6 @@ const bcrypt = require('bcrypt'); // для зміни пароля
 const Invoice = require('../models/invoice');
 const sendInvoiceToWinner = require('../utils/invoiceMailer'); // не забудь підключити
 const Debt = require('../models/Debt');
-const lot = require('../models/lot');
 const mongoose = require('mongoose');
 const { mapDeliveryMethodToName } = require('../utils/deliveryUtils');
 const { getDeliveryPrice } = require('../utils/deliveryUtils');
@@ -516,6 +515,93 @@ res.status(500).send('Błąd serwera');
 
 const crypto = require('crypto'); // для генерації groupToken
 
+
+router.get('/payment-success-group', isLoggedIn, async (req, res) => {
+console.log('🚨 STEP 7 - PAYMENT SUCCESS GROUP');
+console.log('query:', req.query);
+console.log('user:', req.user._id);
+
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+
+
+const lotIdsParam = req.query.lots;
+const paymentIntentId = req.query.payment_intent;
+
+// 1. перевірка lotIds ПЕРШОЮ
+if (!lotIdsParam) {
+  console.log("❌ Stripe redirect without lotIds");
+  return res.redirect('/my-wins');
+}
+
+// 2. перевірка paymentIntent
+if (!paymentIntentId) {
+  console.log('❌ No payment_intent');
+  return res.redirect('/my-wins');
+}
+
+// 3. запит до Stripe
+const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+
+console.log('🧪 STRIPE STATUS:', paymentIntent.status);
+
+// 4. головна перевірка
+if (paymentIntent.status !== 'succeeded') {
+  console.log('❌ Payment NOT completed');
+  return res.redirect('/my-wins');
+}
+
+// 5. тільки тепер працюємо з лотами
+const lotIds = lotIdsParam.split(',');
+
+const lots = await Lot.find({
+  _id: { $in: lotIds },
+  winner: req.user._id
+});
+
+console.log('🧪 STEP 8 - LOTS FOUND');
+console.log(lots.map(l => ({
+  id: l._id,
+  paymentStatus: l.paymentStatus
+})));
+
+
+
+  if (!lots.length) {
+    return res.redirect('/my-wins');
+  }
+
+for (const lot of lots) {
+  if (lot.paymentStatus === 'paid') continue;
+
+  lot.paymentStatus = 'pending';
+  lot.orderStatus = 'pending';
+  lot.paidAt = new Date();
+
+  await lot.save();
+}
+
+  res.render('user/payment-confirmation', {
+    user: req.user,
+    lots,
+    paymentMethod: 'stripe'
+  });
+
+});
+
+router.get('/payment-confirmation', isLoggedIn, async (req, res) => {
+
+  const lots = await Lot.find({
+    winner: req.user._id
+  }).sort({ createdAt: -1 }).limit(10);
+
+  res.render('user/payment-confirmation', {
+    user: req.user,
+    lots,
+    paymentMethod: 'stripe'
+  });
+
+});
+
 router.post('/payment-confirmation', isLoggedIn, async (req, res) => {
   try {
     const {
@@ -535,9 +621,9 @@ router.post('/payment-confirmation', isLoggedIn, async (req, res) => {
       return res.status(400).send("Brak wybranych licytacji.");
     }
 
-    if (!['blik', 'card', 'paypal'].includes(paymentMethod)) {
-      return res.status(400).send('Nie wybrano poprawnej metody płatności.');
-    }
+if (!['blik','card','przelew','stripe'].includes(paymentMethod)) {
+  return res.send("Nie wybrano poprawnej metody płatności.");
+}
 
     const selectedLotIds = normalizeObjectIds(selectedLots);
     const lots = await Lot.find({ _id: { $in: selectedLotIds } });
@@ -583,11 +669,13 @@ console.log('💸 deliveryPrice (as received):', deliveryPrice);
       lot.deliveryDetails = {
         fullName: fullName || req.user.name || 'Nieznane imię',
         address: address || 'Brak adresu',
-        postalCode: postalCode || '',
+city: city || lot.deliveryDetails?.city || '',
+  postalCode: postalCode || '',
         notes: notes || '',
         service: shippingService || deliveryMethod || 'pickup',
         price: finalDeliveryPrice
       };
+console.log('SAVE 1:', lot.deliveryDetails);
 
       await lot.save();
     }
@@ -607,6 +695,7 @@ console.log('💸 deliveryPrice (as received):', deliveryPrice);
 
 
 
+
 router.post('/finalize-delivery', isLoggedIn, async (req, res) => {
   const {
     selectedLots,
@@ -621,6 +710,14 @@ router.post('/finalize-delivery', isLoggedIn, async (req, res) => {
     paymentMethodType,
     deliveryPrice
   } = req.body;
+
+console.log('🧪 STEP 9 - FINALIZE INPUT');
+console.log({
+  selectedLots,
+  deliveryMethod,
+  shippingService,
+  deliveryPrice
+});
 
   console.log('🚚 DEBUG DELIVERY INFO:');
 console.log('📦 deliveryMethod:', deliveryMethod);
@@ -675,15 +772,33 @@ console.log('💸 deliveryPrice (as number):', Number(deliveryPrice));
       totalPrice += lot.currentPrice;
     });
     
-    commissionTotal = Math.ceil(totalPrice * 0.15);
 
     // ✅ Отримуємо борги
     const unpaidDebts = await Debt.find({ user: req.user._id, isPaid: false }).populate('lotId');
     
     const debtTotal = unpaidDebts.reduce((sum, d) => sum + d.amount, 0);
-    const deliveryCost = Number(deliveryPrice) || 0;
+   
+const deliveryCost = normalizedDeliveryMethod === 'pickup'
+  ? 0
+  : Number(deliveryPrice) || 0;
+
+
     const serviceFee = 2;
-    const finalAmount = +(totalPrice + commissionTotal + debtTotal + deliveryCost + serviceFee).toFixed(2);
+
+const baseAmount = totalPrice + deliveryCost + serviceFee;
+const vatTotal = +(baseAmount * 0.23).toFixed(2);
+
+const finalAmount = +(totalPrice + vatTotal + debtTotal + deliveryCost + serviceFee).toFixed(2);
+console.log('🧪 STEP 10 - FINALIZE CALC');
+console.log({
+  totalPrice,
+  deliveryCost,
+  serviceFee,
+  vatTotal,
+  debtTotal,
+  finalAmount
+});
+
     
     res.render('user/finalize-delivery', {
       lots,
@@ -698,7 +813,7 @@ console.log('💸 deliveryPrice (as number):', Number(deliveryPrice));
       postalCode,
       city,
       notes,
-      commissionTotal,
+      vatTotal,
       debtTotal,
       serviceFee,
       paymentMethodType,
@@ -734,6 +849,13 @@ router.post('/group-delivery/summary', isLoggedIn, async (req, res) => {
       deliveryPrice
     } = req.body;
 
+console.log('🧪 STEP 1 - SUMMARY INPUT');
+console.log('selectedLots:', selectedLots);
+console.log('deliveryMethod:', deliveryMethod);
+console.log('shippingService:', shippingService);
+console.log('deliveryPrice:', deliveryPrice);
+console.log('typeof deliveryPrice:', typeof deliveryPrice);
+
     let finalDeliveryMethod = deliveryMethod;
 
 if (deliveryMethod === 'courier' && shippingService) {
@@ -758,13 +880,31 @@ if (deliveryMethod === 'courier' && shippingService) {
     }
 
     const lotTotal = lots.reduce((sum, lot) => sum + lot.currentPrice, 0);
-    const deliveryCost = deliveryMethod === 'courier' ? Number(deliveryPrice) || 0 : 0;
 
+ const deliveryCost = deliveryMethod === 'courier' ? Number(deliveryPrice) || 0 : 0;
+console.log('🧪 SUMMARY DEBUG');
+console.log({
+  deliveryMethod,
+  shippingService,
+  deliveryPrice,
+  deliveryCost
+});
+
+console.log('🧪 STEP 2 - DELIVERY CALC');
+console.log('deliveryMethod:', deliveryMethod);
+console.log('deliveryPrice:', deliveryPrice);
+console.log('deliveryCost:', deliveryCost);
     // ⏳ Отримати активні борги
     const unpaidDebts = await Debt.find({ userId: req.user._id, isPaid: false }).populate('lotId');
 
     const debtTotal = unpaidDebts.reduce((sum, d) => sum + d.amount, 0);
     const finalAmount = +(lotTotal + deliveryCost + debtTotal).toFixed(2);
+console.log('🧪 STEP 3 - FINAL AMOUNT');
+console.log('lotTotal:', lotTotal);
+console.log('deliveryCost:', deliveryCost);
+console.log('debtTotal:', debtTotal);
+console.log('finalAmount:', finalAmount);
+
 
     res.render('group-delivery-summary', {
       lots,
@@ -932,6 +1072,12 @@ router.post('/group-delivery/save', isLoggedIn, async (req, res) => {
       deliveryPrice
     } = req.body;
 
+console.log('🧪 STEP 4 - SAVE INPUT');
+console.log('selectedLots:', selectedLots);
+console.log('deliveryMethod:', deliveryMethod);
+console.log('shippingService:', shippingService);
+console.log('deliveryPrice:', deliveryPrice);
+
     const lotIds = normalizeObjectIds(selectedLots);
 
     console.log('🔍 selectedLots перед перетворенням:', selectedLots);
@@ -939,12 +1085,21 @@ router.post('/group-delivery/save', isLoggedIn, async (req, res) => {
     const groupToken = `GRP-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
 
     // ✅ Визначаємо фінальний метод доставки (pickup або назва служби)
+
     let finalDeliveryMethod = deliveryMethod;
-    if (deliveryMethod === 'courier' && shippingService) {
+console.log('🧪 STEP 5 - BEFORE NORMALIZATION');
+console.log('deliveryMethod:', deliveryMethod);
+console.log('shippingService:', shippingService);
+
+if (deliveryMethod === 'courier' && shippingService) {
       finalDeliveryMethod = shippingService.trim();
     } else if (deliveryMethod === 'pickup') {
       finalDeliveryMethod = 'pickup';
     }
+
+console.log('🧪 STEP 6 - FINAL DELIVERY METHOD');
+console.log('finalDeliveryMethod:', finalDeliveryMethod);
+
 
     for (let i = 0; i < lotIds.length; i++) {
       const lotId = lotIds[i];
@@ -966,7 +1121,28 @@ router.post('/group-delivery/save', isLoggedIn, async (req, res) => {
     
       const isPrimary = i === 0;
 
-      const fixedDeliveryPrice = Number(deliveryPrice);
+let fixedDeliveryPrice = Number(deliveryPrice);
+
+// 🔥 головна перевірка — по service, а не method
+const serviceLower = (shippingService || '').toLowerCase();
+
+if (
+  serviceLower.includes('odbiór') ||
+  serviceLower.includes('osobisty') ||
+  finalDeliveryMethod === 'pickup'
+) {
+  fixedDeliveryPrice = 0;
+}
+
+console.log('🧪 SAVE DELIVERY FIX:', {
+  shippingService,
+  finalDeliveryMethod,
+  finalPrice: fixedDeliveryPrice
+});
+
+
+
+
 const fixedShippingService = shippingService?.trim() || finalDeliveryMethod;
 
 console.log('🧪 deliveryPrice typeof:', typeof deliveryPrice, '| Значення:', deliveryPrice);
@@ -978,7 +1154,8 @@ console.log('🧪 deliveryPrice typeof:', typeof deliveryPrice, '| Значен�
           deliveryStatus: 'selected',
           deliveryDetails: {
             fullName: fullName || pickupName || 'Brak danych',
-            address: address || '',
+  address: address || '',
+city: city || '', 
             postalCode: postalCode || '',
             service: fixedShippingService,
             price: fixedDeliveryPrice,
@@ -988,6 +1165,7 @@ console.log('🧪 deliveryPrice typeof:', typeof deliveryPrice, '| Значен�
           isPrimaryInGroup: isPrimary
         }
       });
+console.log('SAVE 3:', lot.deliveryDetails);
       const updated = await Lot.findById(lotId);
       console.log('📦 Перевірка після оновлення: deliveryMethod =', updated.deliveryMethod);
 
@@ -997,9 +1175,7 @@ console.log('🧪 deliveryPrice typeof:', typeof deliveryPrice, '| Значен�
         price: deliveryPrice
       });
     }
-
     res.redirect('/my-wins');
-
   } catch (err) {
     console.error('❌ Помилка при збереженні доставки:', err);
     res.status(500).send('Błąd serwera');
@@ -1008,18 +1184,20 @@ console.log('🧪 deliveryPrice typeof:', typeof deliveryPrice, '| Значен�
 
 router.post('/confirm-delivery/:id', isLoggedIn, async (req, res) => {
   try {
-    const {
-      pickupOption,
-      fullName,
-      address,
-      entryCode,
-      apt,
-      postalCode,
-      notes,
-      shippingService,
-      shippingPrice,
-      pickupName
-    } = req.body;
+
+const {
+  pickupOption,
+  fullName,
+  address,
+  entryCode,
+  apt,
+  city,
+  postalCode,
+  notes,
+  shippingService,
+  shippingPrice,
+  pickupName
+} = req.body;
 
     const lot = await Lot.findById(req.params.id);
     if (!lot) return res.status(404).send("Nie znaleziono licytacji");
@@ -1049,7 +1227,7 @@ router.post('/confirm-delivery/:id', isLoggedIn, async (req, res) => {
         });
       }
 
-      lot.deliveryMethod = shippingService.trim();
+lot.deliveryMethod = shippingService.trim();
        lot.deliveryDetails = {
         fullName: pickupName.trim(),
         address: 'Warszawa, ul. Przykładowa 123',
@@ -1082,12 +1260,14 @@ router.post('/confirm-delivery/:id', isLoggedIn, async (req, res) => {
           shippingService
         });
       }
-
+console.log('CITY FROM FORM:', city);
       lot.deliveryMethod = 'courier';
+console.log('CITY BEFORE SAVE:', city, typeof city);
       lot.deliveryDetails = {
         fullName: fullName.trim(),
         address: address.trim(),
-        entryCode: entryCode?.trim() || '',
+city: city?.trim() || '',      
+  entryCode: entryCode?.trim() || '',
         apt: apt?.trim() || '',
         postalCode: postalCode.trim(),
         notes: notes?.trim() || '',
@@ -1097,7 +1277,11 @@ router.post('/confirm-delivery/:id', isLoggedIn, async (req, res) => {
       };
     }
 
+
     lot.deliveryStatus = 'selected';
+
+console.log('SAVE 2 FULL:', JSON.stringify(lot.deliveryDetails, null, 2));
+
     await lot.save();
 
     res.redirect(`/confirm-order/${lot._id}`);
@@ -1133,7 +1317,7 @@ router.post('/process-payment/:id', isLoggedIn, async (req, res) => {
     }
 
     // 🧾 Валідація методу оплати
-    const validMethods = ['card', 'blik', 'paypal'];
+    const validMethods = ['card', 'blik', 'przelew'];
     if (!validMethods.includes(paymentMethod)) {
       return res.status(400).send('Nieprawidłowa metoda płatności.');
     }
@@ -1224,7 +1408,7 @@ router.post('/process-payment/:id', isLoggedIn, async (req, res) => {
       case 'blik': return 'BLIK';
       case 'card': return 'Karta płatnicza';
       case 'cash': return 'Gotówka';
-      case 'paypal': return 'PayPal';
+      case 'przelew': return 'Przelew';
       default: return 'Inny sposób';
     }
   }
@@ -1766,7 +1950,9 @@ router.post('/admin/mark-ready-single/:id', isLoggedIn, isAdmin, async (req, res
 
     await lot.save();
 
- 
+    req.session.success = '✅ Лот позначено як готовий до відбору/відправки.';
+    return res.redirect('/admin/lots?section=' + (req.session.lastSection || 'awaiting_pickup_ready'));
+
   } catch (err) {
     console.error('❌ Помилка при оновленні статусу лота:', err);
     req.session.error = '❌ Помилка сервера при позначенні як готового.';
@@ -1792,14 +1978,14 @@ router.get('/choose-payment/:id', isLoggedIn, async (req, res) => {
 const totalDebt = debts.reduce((sum, d) => sum + d.amount, 0);
 
   const delivery = lot.deliveryDetails || {};
-  const commission = Math.ceil(lot.currentPrice * 0.15);
+  const commission = Math.ceil(lot.currentPrice * 0.08);
   const total = (lot.currentPrice + (delivery.price || 0) + commission + totalDebt).toFixed(2);
 
   res.render('user/choose-payment', { 
     lot, 
     user: req.user,
-    debts: [],       // 🔧 додаємо, щоб не падало
-    totalDebt: 0,
+    debts,       // 🔧 додаємо, щоб не падало
+    totalDebt,
     total
   });
 });
@@ -1892,7 +2078,7 @@ router.post('/pay/:id', isLoggedIn, async (req, res) => {
     lot.orderStatus = 'payment_required';
     lot.deliveryStatus = undefined;
     lot.deliveryMethod = undefined;
-    lot.deliveryDetails = {};
+// lot.deliveryDetails = {};
     await lot.save();
 
     res.redirect(`/shipping/${lot._id}`);
@@ -1930,5 +2116,198 @@ router.get('/partial-json', async (req, res) => {
   }
 });
 
+// ===============================
+// 📦 API: dostępne sposoby dostawy
+// ===============================
+router.post('/api/shipping/options', isLoggedIn, async (req, res) => {
+  try {
+    const { lotIds, city } = req.body;
 
+    if (!Array.isArray(lotIds) || !lotIds.length) {
+      return res.json({ options: [] });
+    }
+
+    const normalizedIds = normalizeObjectIds(lotIds);
+
+    const lots = await Lot.find({ _id: { $in: normalizedIds } })
+      .select('length width height')
+      .lean();
+
+    // ===============================
+    // 🧠 1) Czy to grupa czy jeden lot
+    // ===============================
+    const isGroup = lots.length > 1;
+
+   // ===============================
+// 📦 2) Wyliczenie paczki
+// ===============================
+let boxHeight = 0;
+let boxWidth  = 0;
+let boxLength = 0;
+
+if (!isGroup) {
+  // ✅ JEDEN LOT — СТАРА, ПРАВИЛЬНА ЛОГІКА
+  const lot = lots[0];
+
+  const dims = [
+    Number(lot.length || 0),
+    Number(lot.width  || 0),
+    Number(lot.height || 0)
+  ].filter(n => n > 0);
+
+  dims.sort((a,b)=>a-b);
+
+  boxHeight = dims[0] || 0;
+  boxWidth  = dims[1] || 0;
+  boxLength = dims[2] || 0;
+
+} else {
+  // ✅ GRUPA — bezpieczna logika
+  let maxHeight = 0;
+  let maxLength = 0;
+  let totalWidth = 0;
+  let hasInvalidLot = false;
+
+  for (const lot of lots) {
+    const l = Number(lot.length || 0);
+    const w = Number(lot.width  || 0);
+    const h = Number(lot.height || 0);
+
+    if (!l || !w || !h) {
+      hasInvalidLot = true;
+      continue;
+    }
+
+    maxHeight = Math.max(maxHeight, h);
+    maxLength = Math.max(maxLength, l);
+    totalWidth += w;
+  }
+
+  if (hasInvalidLot) {
+    // ❗ якщо хоч один лот без розмірів → тільки kurier
+    boxHeight = 100;
+    boxWidth  = 100;
+    boxLength = 100;
+  } else {
+    const dims = [maxHeight, totalWidth, maxLength].sort((a,b)=>a-b);
+    boxHeight = dims[0];
+    boxWidth  = dims[1];
+    boxLength = dims[2];
+  }
+}
+    // ===============================
+    // 📏 3) Klasyfikacja InPost
+    // ===============================
+    let paczkomatSize = null;
+    let courierSize   = null;
+
+    // 📦 Paczkomat
+    if (boxHeight <= 8  && boxWidth <= 38 && boxLength <= 64) {
+      paczkomatSize = 'A';
+    } else if (boxHeight <= 19 && boxWidth <= 38 && boxLength <= 64) {
+      paczkomatSize = 'B';
+    } else if (boxHeight <= 41 && boxWidth <= 38 && boxLength <= 64) {
+      paczkomatSize = 'C';
+    }
+
+    // 🚚 Kurier InPost
+    if (boxHeight <= 8  && boxWidth <= 38 && boxLength <= 64) {
+      courierSize = 'A';
+    } else if (boxHeight <= 19 && boxWidth <= 38 && boxLength <= 64) {
+      courierSize = 'B';
+    } else if (boxHeight <= 41 && boxWidth <= 38 && boxLength <= 64) {
+      courierSize = 'C';
+    } else if (boxHeight <= 50 && boxWidth <= 50 && boxLength <= 80) {
+      courierSize = 'D';
+    }
+
+    // ===============================
+// 🚛 DPD – duży gabaryt
+// ===============================
+let dpdAvailable = false;
+
+const dpdGirth = 2 * (boxWidth + boxLength) + boxHeight;
+
+if (dpdGirth <= 300) {
+  dpdAvailable = true;
+}
+    // ===============================
+    // 💰 4) Ceny InPost
+    // ===============================
+    const DPD_PRICE = 49.99; // можеш змінити пізніше
+
+    const INPOST_PRICES = {
+      PACZKOMAT: {
+        A: 16.99,
+        B: 18.99,
+        C: 20.99
+      },
+      KURIER: {
+        A: 19.99,
+        B: 20.99,
+        C: 25.99,
+        D: 36.99
+      }
+      
+    };
+
+    // ===============================
+    // 📤 5) Opcje dla frontu
+    // ===============================
+    const options = [];
+
+    if (paczkomatSize) {
+      options.push({
+        code: 'INPOST_PACZKOMAT',
+        label: `InPost Paczkomat (${paczkomatSize})`,
+        price: INPOST_PRICES.PACZKOMAT[paczkomatSize]
+      });
+    }
+
+    if (courierSize) {
+      options.push({
+        code: 'INPOST_KURIER',
+        label: `InPost Kurier (${courierSize})`,
+        price: INPOST_PRICES.KURIER[courierSize]
+      });
+    }
+
+    // 🚛 DPD – tylko jeśli InPost nie wystarcza
+if (!paczkomatSize && dpdAvailable) {
+  options.push({
+    code: 'DPD_KURIER',
+    label: 'DPD Kurier (gabaryt)',
+    price: DPD_PRICE
+  });
+}
+    // 🏙️ Lokalna dostawa – zawsze w Warszawie
+    if (city && city.toLowerCase() === 'warszawa') {
+      options.push({
+        code: 'BIDLIS_DELIVERY',
+        label: 'BidLis Dostawa (Warszawa)',
+        price: 20.00
+      });
+    }
+
+    // 🧪 Debug (możesz usunąć później)
+    console.log('📦 BOX', {
+      isGroup,
+      boxHeight,
+      boxWidth,
+      boxLength,
+      paczkomatSize,
+      courierSize
+    });
+
+    return res.json({ options });
+
+  } catch (err) {
+    console.error('❌ shipping/options error:', err);
+    return res.status(500).json({ options: [] });
+  }
+});
+
+router.get('/payment-success', isLoggedIn, (req, res) => {
+  res.render('user/payment-success');
+});
 module.exports = router;

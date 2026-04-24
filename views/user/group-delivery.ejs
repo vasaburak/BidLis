@@ -136,19 +136,16 @@
         />
 
         <label for="shippingService">🚚 Firma kurierska: <span style="color:red">*</span></label>
+        
         <select
-          name="shippingService"
-          id="shippingService"
-          onchange="updateDeliveryPrice()"
-          class="form-control"
-          title="Wybierz firmę kurierską.">
-          <option value="">-- Wybierz --</option>
-          <option value="InPost" data-price="14.99">InPost – 14.99 zł</option>
-          <option value="DPD" data-price="19.99">DPD – 19.99 zł</option>
-          <option value="GLS" data-price="17.49">GLS – 17.49 zł</option>
-          <option value="BidLisExpress" data-price="20.00">BidLis Express – Warszawa (20 zł, następnego dnia)</option>
-        </select>
-
+  name="shippingService"
+  id="shippingService"
+  onchange="updateDeliveryPrice()"
+  class="form-control"
+  title="Wybierz firmę kurierską."
+>
+  <option value="">-- Wybierz --</option>
+</select>
         <input type="hidden" name="deliveryPrice" id="deliveryPrice" />
         <p id="priceDisplay" class="note"></p>
       </div>
@@ -316,6 +313,39 @@
       if (priceHidden) priceHidden.value = price ? price.toFixed(2) : '';
       if (priceEl)     priceEl.textContent = price ? `Koszt dostawy: ${price.toFixed(2)} zł` : '';
     }
+
+    async function loadShippingOptions() {
+ console.log("🚚 loadShippingOptions START");
+ 
+ const checkedLots = document.querySelectorAll('input[name="selectedLots[]"]:checked');
+  if (!checkedLots.length) return;
+
+  const lotIds = [...checkedLots].map(el => el.value);
+
+  const cityValue = city ? city.value : '';
+
+  const res = await fetch('/api/shipping/options', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      lotIds,
+      city: cityValue
+    })
+  });
+
+  const data = await res.json();
+
+  shippingSel.innerHTML = '<option value="">-- Wybierz --</option>';
+
+  data.options.forEach(opt => {
+    const o = document.createElement('option');
+    o.value = opt.code;
+    o.dataset.price = opt.price;
+    o.textContent = `${opt.label} – ${opt.price} zł`;
+    shippingSel.appendChild(o);
+  });
+}
+
     // Експортуємо, бо використовується в HTML
     window.toggleCourierFields = toggleCourierFields;
     window.updateDeliveryPrice = updateDeliveryPrice;
@@ -386,11 +416,15 @@
     // ===== Init =====
     if (methodSel) methodSel.addEventListener('change', toggleCourierFields);
     if (shippingSel) shippingSel.addEventListener('change', updateDeliveryPrice);
-  
+if (city) city.addEventListener('change', loadShippingOptions);  
     window.addEventListener('DOMContentLoaded', () => {
       toggleCourierFields();
       updateDeliveryPrice();
+      loadShippingOptions();
       attachLiveValidation('.gd-container input, .gd-container select, .gd-container textarea');
+      document.querySelectorAll('input[name="selectedLots[]"]').forEach(cb => {
+  cb.addEventListener('change', loadShippingOptions);
+});
     });
   })();
   </script>

@@ -339,7 +339,7 @@ router.post('/add', isLoggedIn, async (req, res) => {
     const user = await User.findById(req.user._id);
     user.paymentMethodConfirmed = true;
     user.paymentMethodType = paymentMethod;
-    user.paymentDetails = {}; // тут можна зберігати токен картки або id paypal
+    user.paymentDetails = {}; // тут можна зберігати токен картки
     await user.save();
     req.user = user;
     // 🟢 Перевірка боргів
@@ -357,6 +357,11 @@ router.post('/add', isLoggedIn, async (req, res) => {
     console.error('Błąd zapisu płatności:', err);
     res.status(500).send('Błąd serwera');
   }
+});
+
+
+router.get('/payments/processing', (req, res) => {
+  res.render('payments-processing');
 });
 
 

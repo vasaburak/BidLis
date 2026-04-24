@@ -143,8 +143,10 @@
         <%= delivery.price %> zł (Kurier: <%= delivery.service || 'nieznany' %>)
       <% } %>
     </p>
-     <p><strong>Komisja (15%):</strong> <%= commissionTotal %> zł</p>
-     <p><strong>Opłata serwisowa:</strong> <%= serviceFee %> zł</p>
+<p><strong>Opłata serwisowa:</strong> <%= serviceFee %> zł</p>
+<p><strong>VAT 23%:</strong> <%= vatTotal.toFixed(2) %> zł</p>
+
+
      <% 
      // Надійно рахуємо суму боргу з того, що вже є
      const list = Array.isArray(debts) ? debts : [];
@@ -195,40 +197,55 @@
      </script>
    <% } %>
    
-   <div class="total-amount">Do zapłaty: <%= finalAmount %> zł ✅</div>
-  </div>
 
-  <form action="/payment-confirmation" method="POST">
-    <div class="payment-select">
-      <label for="paymentMethod">
-        <span class="emoji">💳</span> Wybierz metodę płatności:
-      </label>
-      <select name="paymentMethod" id="paymentMethod" required>
-        <option value="">-- Wybierz --</option>
-        <option value="blik">BLIK</option>
-        <option value="card">Karta płatnicza</option>
-        <option value="paypal">PayPal</option>
-      </select>
-    </div>
-    <% lots.forEach(lot => { %>
-      <input type="hidden" name="selectedLots" value="<%= lot._id %>">
-          <% }) %>
-    <input type="hidden" name="deliveryMethod" value="<%= deliveryMethod %>">
-    <input type="hidden" name="pickupName" value="<%= pickupName %>">
-    <input type="hidden" name="fullName" value="<%= fullName %>">
-    <input type="hidden" name="address" value="<%= address || '' %>">
-    <input type="hidden" name="postalCode" value="<%= postalCode || '' %>">
 
-    <input type="hidden" name="notes" value="<%= notes %>">
-    <input type="hidden" name="shippingService" value="<%= delivery.service || '' %>">
-    <input type="hidden" name="deliveryPrice" value="<%= delivery && typeof delivery.price !== 'undefined' ? delivery.price : 0 %>">
-
-     <% debts.forEach(d => { %>
-      <input type="hidden" name="includedDebts[]" value="<%= d._id %>">
-    <% }) %>
-    <button type="submit" class="confirm-button">Potwierdź i zapłać 💳</button>
-  </form>
+<div class="total-amount">Do zapłaty: <%= finalAmount %> zł ✅</div>
 </div>
+
+
+
+<form action="/payment-confirmation" method="POST">
+
+<input type="hidden" name="paymentMethod" value="stripe">
+
+<% lots.forEach(lot => { %>
+  <input type="hidden" name="selectedLots" value="<%= lot._id %>">
+<% }) %>
+
+<input type="hidden" name="deliveryMethod" value="<%= deliveryMethod %>">
+<input type="hidden" name="pickupName" value="<%= pickupName %>">
+<input type="hidden" name="fullName" value="<%= fullName %>">
+<input type="hidden" name="address" value="<%= address || '' %>">
+<input type="hidden" name="postalCode" value="<%= postalCode || '' %>">
+<input type="hidden" name="city" value="<%= city || '' %>">
+<input type="hidden" name="notes" value="<%= notes %>">
+<input type="hidden" name="shippingService" value="<%= delivery.service || '' %>">
+
+<input type="hidden" name="deliveryPrice"
+value="<%= delivery && typeof delivery.price !== 'undefined' ? delivery.price : 0 %>">
+
+<% debts.forEach(d => { %>
+  <input type="hidden" name="includedDebts[]" value="<%= d._id %>">
+<% }) %>
+
+
+<button type="button" id="payBtn" class="confirm-button">
+💳 Zapłać
+</button>
+
+<div id="payment-element" style="margin-top:20px;"></div>
+
+<button id="confirmPaymentBtn" class="confirm-button" style="display:none">
+Zapłać teraz
+</button>
+
+<div id="payment-message" style="margin-top:15px;color:red;"></div>
+
+</form>
+
+</div>
+
+
 <script>
   function toggleDebtDetails() {
     const details = document.getElementById('debtDetails');
@@ -243,4 +260,152 @@
     }
   }
 </script>
+<script src="https://js.stripe.com/v3/"></script>
+
+<script>
+
+let stripe;
+let elements;
+
+document.addEventListener('DOMContentLoaded', () => {
+
+  const payBtn = document.getElementById('payBtn');
+  const confirmBtn = document.getElementById('confirmPaymentBtn');
+  const messageDiv = document.getElementById('payment-message');
+
+  stripe = Stripe(
+    'pk_live_51SwQmC62wvgmiTDQnFKjCtRdakYfGOpBUUreW56WCX7llQ0VngyHaG0JtPTHHCXugQCcz9pguRgYp8ODE15STsRY00HdzbACue',
+    { locale: 'pl' }
+  );
+
+  payBtn.addEventListener('click', async () => {
+
+    payBtn.disabled = true;
+    payBtn.innerText = '⏳ Przetwarzanie...';
+
+    const lotIds = [];
+
+    document.querySelectorAll('input[name="selectedLots"]').forEach(el => {
+      lotIds.push(el.value);
+    });
+
+    try {
+
+
+const deliveryMethod = document.querySelector('input[name="deliveryMethod"]').value;
+const deliveryPrice = document.querySelector('input[name="deliveryPrice"]').value;
+
+const res = await fetch('/stripe/create-group-payment', {
+  method: 'POST',
+  credentials: 'same-origin',
+  headers: {
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    lotIds,
+    deliveryMethod,
+    deliveryPrice
+  })
+});
+
+
+const data = await res.json();
+
+if (!data.clientSecret) {
+  throw new Error("Brak clientSecret");
+}
+
+elements = stripe.elements({
+  clientSecret: data.clientSecret,
+  appearance: { theme: 'stripe' }
+});
+
+      const paymentElement = elements.create('payment');
+      paymentElement.mount('#payment-element');
+
+      payBtn.style.display = 'none';
+      confirmBtn.style.display = 'block';
+
+    }
+
+catch (err) {
+
+  console.error(err);
+
+  messageDiv.innerText = 'Błąd płatności';
+
+  payBtn.disabled = false;
+  payBtn.innerText = '💳 Zapłać';
+  payBtn.style.display = 'block';
+
+  confirmBtn.style.display = 'none';
+
+}
+
+  });
+
+confirmBtn.addEventListener('click', async () => {
+
+  confirmBtn.disabled = true;
+  confirmBtn.innerText = '⏳ Przetwarzanie...';
+
+  let finished = false;
+
+  const cancelTimeout = setTimeout(() => {
+    if (!finished) {
+      messageDiv.innerText = 'Płatność anulowana';
+      confirmBtn.disabled = false;
+      confirmBtn.innerText = 'Zapłać teraz';
+    }
+  }, 20000);
+
+  try {
+
+const lotIds = [];
+
+document.querySelectorAll('input[name="selectedLots"]').forEach(el => {
+  lotIds.push(el.value);
+});
+
+const returnUrl =
+  window.location.origin + "/payment-success-group?lots=" + lotIds.join(",");
+
+const { error } = await stripe.confirmPayment({
+  elements,
+  confirmParams: {
+    return_url: returnUrl
+  }
+});
+
+
+    finished = true;
+    clearTimeout(cancelTimeout);
+
+    if (error) {
+
+      messageDiv.innerText = error.message;
+
+      confirmBtn.disabled = false;
+      confirmBtn.innerText = 'Zapłać teraz';
+
+    }
+
+  } catch (err) {
+
+    finished = true;
+    clearTimeout(cancelTimeout);
+
+    messageDiv.innerText = 'Błąd płatności';
+
+    confirmBtn.disabled = false;
+    confirmBtn.innerText = 'Zapłać teraz';
+
+  }
+
+});
+
+
+});
+</script>
+
 <%- include('../partials/footer') %>

@@ -5,6 +5,8 @@ const fs = require('fs');
 const multer = require('multer');
 const mongoose = require('mongoose'); // 👈 додали
 const router = express.Router();
+const sharp = require('sharp');
+
 
 const Lot = require('../models/lot');
 const Section = require('../models/Section');
@@ -97,7 +99,36 @@ router.post(
 
 
       const barcode = (rawBarcode || '').trim() || null;
-      const images = (req.files || []).map(f => `/uploads/${path.basename(f.path)}`);
+      
+
+
+const images = [];
+
+for (const file of (req.files || [])) {
+  const inputPath = file.path;
+
+  const newFilename = 'opt-' + path.basename(file.path);
+  const outputPath = path.join(uploadsDir, newFilename);
+
+  try {
+    await sharp(inputPath)
+      .resize(800)
+      .jpeg({ quality: 70 })
+      .toFile(outputPath);
+
+    images.push('/uploads/' + newFilename);
+
+    // 🔥 видаляємо оригінал
+    fs.unlinkSync(inputPath);
+
+  } catch (err) {
+    console.error('❌ Sharp error:', err);
+
+    // fallback (щоб нічого не зламалось)
+    images.push('/uploads/' + path.basename(file.path));
+  }
+}
+
 
       // 👉 нормалізація чисел: підтримка "40,5", округлення до 0.1, фільтр > 0
 const toNum = (v) => {
@@ -204,7 +235,13 @@ if (newLot?._id) {
   
   // 👉 додамо розміри тільки якщо заповнено хоча б одне поле
   if (hasDims) {
-    setPayload.packageSize = dims; // { lengthCm, widthCm, heightCm }
+    // 👉 для логістики (InPost / Kurier)
+    setPayload.length = dims.lengthCm;
+    setPayload.width  = dims.widthCm;
+    setPayload.height = dims.heightCm;
+  
+    // 👉 для UI / адмінки
+    setPayload.packageSize = dims;
   }
   
     await Lot.updateOne(
